@@ -792,6 +792,11 @@ class AdvisorApp(tk.Tk):
             lb.bind('<Enter>', lambda e, t=title: self._menu_hover(t))
             lb.bind('<Leave>', lambda e: self._menu_paint())
             self._menu_lbls.append((title, lb))
+        # Ver 0.67: 맨 위 오른쪽 [⟳ 업데이트] = 지금 바로 새 판 확인 → 있으면 ① 받기 N% → ② 설치 N% → 다시 열기, 없으면 "최신판입니다"
+        self._upd_btn = tk.Button(self._menubar, text="⟳ 업데이트", font=self.MENU_FONT, bg='#ffd54a', fg='#17211c',
+                                  activebackground='#ffca28', relief=tk.FLAT, padx=14, pady=2, cursor='hand2',
+                                  command=self._upd_now)
+        self._upd_btn.pack(side=tk.RIGHT, padx=6, pady=3)
         self._menu_win = None
         self._menu_cur = None
         self.bind_all('<Escape>', lambda e: self._menu_close(), add='+')
@@ -1509,6 +1514,10 @@ class AdvisorApp(tk.Tk):
         self._upd_check()
         self.after(30 * 60 * 1000, self._upd_start)
 
+    def _upd_now(self):
+        self._set_status("새 판이 있는지 깃허브에서 확인하는 중...")
+        self._upd_check(manual=True)
+
     def _upd_check(self, manual=False):
         def worker():
             info, err = None, None
@@ -1526,7 +1535,8 @@ class AdvisorApp(tk.Tk):
             return
         if not info:
             if manual:
-                messagebox.showinfo("새 판 확인", f"지금 판 {APP_VERSION} 이(가) 최신입니다.", parent=self)
+                self._set_status(f"지금 쓰는 Ver {APP_VERSION}이(가) 최신판입니다.")
+                messagebox.showinfo("업데이트", f"지금 쓰는 Ver {APP_VERSION}이(가) 최신판입니다.", parent=self)
             return
         if info.get('full'):
             self._set_status(f"새 판 {info['ver']}은(는) 새 압축을 받아야 합니다: {upd.PAGE}")
@@ -1564,7 +1574,7 @@ class AdvisorApp(tk.Tk):
         def worker():
             err = None
             try:
-                upd.apply(info)
+                upd.apply(info, progress=lambda t: self.after(0, lambda t=t: self._set_status(t)))
             except Exception as e:
                 err = e
             self.after(0, lambda: self._upd_applied(info, err))

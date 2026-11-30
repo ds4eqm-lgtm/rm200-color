@@ -17,6 +17,8 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Malgun Got
 header{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;padding:10px 16px 8px}
 .hrow{display:flex;align-items:center;gap:10px}
 .hrow b{font-size:17px}
+#updNow{font-size:12px;font-weight:700;background:#ffd54a;color:#222;border:0;border-radius:8px;padding:4px 9px;white-space:nowrap}
+.hrow{flex-wrap:wrap}
 #ver{font-size:12px;background:rgba(255,255,255,.15);padding:2px 7px;border-radius:8px}
 #led{margin-left:auto;font-size:13px;display:flex;align-items:center;gap:6px;white-space:nowrap}
 #led i{width:11px;height:11px;border-radius:50%;background:#999;display:inline-block}
@@ -99,7 +101,7 @@ footer{max-width:640px;margin:0 auto;padding:0 16px 28px}
 </head>
 <body>
 <header>
-  <div class="hrow"><span id="ver"></span><b>RM200 측색계 앱</b><span id="led"><i id="dot"></i><span id="ledt">기계 없음</span></span></div>
+  <div class="hrow"><span id="ver"></span><b>RM200 측색계 앱</b><button id="updNow" title="지금 바로 새 판이 있는지 확인합니다. 새 판이 있으면 ① 받기 N% → ② 설치 N% 뒤 저절로 다시 켜지고, 없으면 '최신판입니다'라고 알려 드립니다. 측정 기록은 그대로 남습니다.">⟳ 업데이트</button><span id="led"><i id="dot"></i><span id="ledt">기계 없음</span></span></div>
   <div id="online"></div>
   <div id="newv"><button id="newvb">새 판 확인</button> <button id="quit" style="background:#c62828;color:#fff;font-weight:700">마치기</button></div>
 </header>
@@ -329,7 +331,7 @@ footer{max-width:640px;margin:0 auto;padding:0 16px 28px}
 })();
 
 'use strict';
-const VER = '0.66';
+const VER = '0.67';
 const VID = 0x0765, PID = 0x6001;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1622,6 +1624,18 @@ function checkUpdate(){
   }).catch(() => {});
 }
 checkUpdate(); setInterval(checkUpdate, 30 * 60 * 1000);
+// Ver 0.67: 맨 위 [⟳ 업데이트] = 지금 바로 새 판 확인 (앱판은 앱 자체 업데이트, 웹판은 화면 새 판)
+$('updNow').onclick = () => {
+  if (window.RMAPP && RMAPP.updateNow){ toast('새 판 확인 중…'); RMAPP.updateNow(); return; }
+  toast('새 판 확인 중…');
+  fetch('version.txt?t=' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(v => {
+    v = v.trim();
+    if (!v){ toast('인터넷에 연결되지 않아 새 판을 확인하지 못했습니다'); return; }
+    if (v === VER){ toast('지금 쓰는 Ver' + VER + '이(가) 최신판입니다'); return; }
+    let p = 0; const step = () => { p += 20; toast(p < 100 ? '① 새 판 Ver' + v + ' 받는 중 ' + p + '%' : '① 100% 받음 → ② 설치 중 100% → 다시 켭니다'); if (p < 100) setTimeout(step, 250); else setTimeout(() => { if (busy) return setTimeout(step, 2000); try { sessionStorage.setItem('rm200_reload', v); } catch(e){} location.reload(); }, 700); };
+    fetch('index.html?t=' + Date.now(), {cache:'reload'}).catch(() => {}).finally(step);
+  }).catch(() => toast('인터넷에 연결되지 않아 새 판을 확인하지 못했습니다'));
+};
 // Ver 0.64: 다른 화면에서 돌아오면 바로 새 판 확인
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 </script>

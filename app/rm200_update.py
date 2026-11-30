@@ -50,7 +50,7 @@ def sha(path):
     return h.hexdigest()
 
 
-def apply(info, app_dir=HERE):
+def apply(info, app_dir=HERE, progress=None):
     """바뀐 파일을 받아 넣음. 바꾼 파일 수를 돌려줌. 하나라도 틀리면 아무것도 안 바꿈."""
     files = info.get("files", {})
     stage = os.path.join(os.path.dirname(app_dir), "app_새판")
@@ -58,11 +58,19 @@ def apply(info, app_dir=HERE):
         shutil.rmtree(stage, ignore_errors=True)
     os.makedirs(stage)
     todo = []
+    need = [n for n, w in files.items() if not ("/" in n or "\\" in n or n.startswith("."))
+            and not (os.path.exists(os.path.join(app_dir, n)) and sha(os.path.join(app_dir, n)) == w)]
+    ver = info.get("ver", "")
+
+    def tell(t):
+        if progress:
+            try:
+                progress(t)
+            except Exception:
+                pass
+    tell(f"① 새 판 {ver} 받는 중 0%")
     for name, want in files.items():
-        if "/" in name or "\\" in name or name.startswith("."):
-            continue
-        cur = os.path.join(app_dir, name)
-        if os.path.exists(cur) and sha(cur) == want:
+        if name not in need:
             continue
         data = _get(f"{RAW}/app/{name}")
         if hashlib.sha256(data).hexdigest() != want:
@@ -71,14 +79,17 @@ def apply(info, app_dir=HERE):
         with open(os.path.join(stage, name), "wb") as f:
             f.write(data)
         todo.append(name)
+        tell(f"① 새 판 {ver} 받는 중 {len(todo) * 100 // max(1, len(need))}%")
+    tell(f"① 새 판 {ver} 100% 받음 ✔ → ② 설치 중 0%")
     keep = os.path.join(os.path.dirname(app_dir), "app_이전")
     os.makedirs(keep, exist_ok=True)
     for name in todo:
         cur = os.path.join(app_dir, name)
         if os.path.exists(cur):
             shutil.copy2(cur, os.path.join(keep, name))
-    for name in todo:
+    for i, name in enumerate(todo, 1):
         os.replace(os.path.join(stage, name), os.path.join(app_dir, name))
+        tell(f"① 새 판 {ver} 100% 받음 ✔ → ② 설치 중 {i * 100 // max(1, len(todo))}%")
     with open(os.path.join(app_dir, "VERSION"), "w", encoding="utf-8") as f:
         f.write(str(info["ver"]))
     shutil.rmtree(stage, ignore_errors=True)
