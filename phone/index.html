@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="RM200 측색계">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon192.png">
-<link rel="apple-touch-icon" href="icon192.png">
+<link rel="apple-touch-icon" href="icon192m.png?v=69">
 <style>
 :root{--bg:#f4f6fa;--card:#fff;--ink:#1d2433;--sub:#5b6475;--blue:#1e6fd9;--navy:#1e3a5f;--red:#c62828;--green:#2e7d32;--line:#dde3ec}
 *{box-sizing:border-box}
@@ -331,7 +331,7 @@ footer{max-width:640px;margin:0 auto;padding:0 16px 28px}
 })();
 
 'use strict';
-const VER = '0.68';
+const VER = '0.69';
 const VID = 0x0765, PID = 0x6001;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1543,7 +1543,7 @@ $('shok').onclick = async () => {
   if (IS_IOS){
     if (KAKAO){ location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); return; }
     // WebClip 프로필(.mobileconfig): 같은 PayloadIdentifier 면 예전 아이콘을 바꿈
-    const icon = await fetch('icon192.png').then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(b); }));
+    const icon = await fetch('icon192m.png').then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(b); }));
     const url = location.href.split('#')[0];
     const xml = `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>PayloadContent</key><array><dict><key>FullScreen</key><true/><key>Icon</key><data>${icon}</data><key>IsRemovable</key><true/><key>Label</key><string>RM200 측색계</string><key>PayloadIdentifier</key><string>kr.ds4eqm.rm200app.webclip</string><key>PayloadType</key><string>com.apple.webClip.managed</string><key>PayloadUUID</key><string>6A1F2B3C-0D4E-4F50-8A61-72B83C94D0A5</string><key>PayloadVersion</key><integer>1</integer><key>URL</key><string>${url}</string></dict></array><key>PayloadDisplayName</key><string>RM200 측색계 앱</string><key>PayloadIdentifier</key><string>kr.ds4eqm.rm200app</string><key>PayloadType</key><string>Configuration</string><key>PayloadUUID</key><string>1C2D3E4F-5A6B-4C7D-8E9F-A0B1C2D3E4F5</string><key>PayloadVersion</key><integer>1</integer></dict></plist>`;
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([xml], {type:'application/x-apple-aspen-config'})); a.download = 'RM200_app.mobileconfig'; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 1000);
@@ -1578,7 +1578,9 @@ $('quit').onclick = async () => {
   setTimeout(() => { quitting = false; }, 15000);
 };
 // ---------------------------------------------------------------- 주소 나눠 주기 (맨 아래 한 곳)
-const URL0 = location.href.split('#')[0].split('?')[0];
+// Ver 0.69: 설치 앱이 인터넷 없이 안에 든 화면으로 열려도 나눠 주는 주소는 늘 인터넷 주소
+const HOME_URL = 'https://ds4eqm-lgtm.github.io/rm200-color/phone/';
+const URL0 = /^https:\/\/ds4eqm-lgtm\.github\.io\//.test(location.href) ? location.href.split('#')[0].split('?')[0] : HOME_URL;
 document.querySelectorAll('[data-s]').forEach(b => b.onclick = async () => {
   const s = b.dataset.s;
   try { await navigator.clipboard.writeText(URL0); } catch(e){}
