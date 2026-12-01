@@ -1315,6 +1315,10 @@ class AdvisorApp(tk.Tk):
         sb("메일", lambda: self._share('mail'), '#1e6fd9')
         sb("다른 앱", lambda: self._share('other'), '#607d8b')
         sb("QR 코드", lambda: self._share('qr'), '#111111')
+        # Ver 0.70: 메뉴 안에 숨어 있던 바로가기 만들기를 아래 줄에 늘 보이게
+        tk.Button(bar, text="바탕화면에 바로가기", command=lambda: self._install_dialog(), relief=tk.FLAT,
+                  bg='#2e7d32', fg='white', activebackground='#1b5e20', activeforeground='white', cursor='hand2',
+                  font=('맑은 고딕', 9, 'bold'), padx=10, pady=1).pack(side=tk.RIGHT, padx=(6, 2), pady=3)
 
     # ---- 주소 나눠 주기 ----
     def _share(self, how):
@@ -1775,6 +1779,19 @@ class AdvisorApp(tk.Tk):
         sd = os.path.join(os.path.dirname(os.path.abspath(PALETTES_FILE)), '.sync')
         flag = os.path.join(sd, 'installed')
         if os.path.exists(flag):
+            try:
+                old = open(flag).read().strip()
+            except Exception:
+                old = ''
+            if old != APP_VERSION:
+                try:
+                    open(flag, 'w').write(APP_VERSION)
+                    h = self._lnk_have()
+                    if any(h.values()):
+                        threading.Thread(target=lambda: self._make_shortcuts(h['desk'], h['start'], h['boot']),
+                                         daemon=True).start()
+                except Exception:
+                    pass
             return
         try:
             os.makedirs(sd, exist_ok=True)
@@ -1786,7 +1803,23 @@ class AdvisorApp(tk.Tk):
                                parent=self):
             self._install_dialog()
 
+    @staticmethod
+    def _lnk_dirs():
+        """Ver 0.70: 바로가기가 놓일 수 있는 곳(바탕화면·시작 메뉴·시작 프로그램)."""
+        h = os.path.expanduser('~'); ap = os.environ.get('APPDATA', os.path.join(h, 'AppData', 'Roaming'))
+        prog = os.path.join(ap, 'Microsoft', 'Windows', 'Start Menu', 'Programs')
+        desk = [os.path.join(h, d) for d in ('Desktop', os.path.join('OneDrive', 'Desktop'), os.path.join('OneDrive', '바탕 화면'))]
+        return {'desk': desk, 'start': [prog], 'boot': [os.path.join(prog, 'Startup')]}
+
+    def _lnk_have(self):
+        return {k: any(os.path.exists(os.path.join(d, 'RM200 측색계.lnk')) for d in L)
+                for k, L in self._lnk_dirs().items()}
+
     def _install_dialog(self):
+        have = self._lnk_have()
+        if any(have.values()):
+            if not messagebox.askyesno("바로가기", "RM200 측색계 바로가기가 이미 있습니다.\n새 아이콘으로 바꾸시겠습니까?", parent=self):
+                return
         w = tk.Toplevel(self); w.title("설치 선택"); w.configure(bg='#ffffff'); w.transient(self)
         tk.Label(w, text="RM200 측색계 설치", bg='#ffffff', fg='#1e3a5f',
                  font=('맑은 고딕', 14, 'bold')).pack(padx=20, pady=(14, 8), anchor='w')
@@ -1842,6 +1875,10 @@ class AdvisorApp(tk.Tk):
         try:
             r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand", enc],
                                creationflags=0x08000000, timeout=60)
+            try:   # Ver 0.70: 예전 아이콘 그림이 남지 않게 윈도우 아이콘 기억을 새로 고침
+                subprocess.run(["ie4uinit.exe", "-show"], creationflags=0x08000000, timeout=20)
+            except Exception:
+                pass
             return r.returncode == 0
         except Exception:
             return False
