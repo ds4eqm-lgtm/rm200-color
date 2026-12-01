@@ -17,7 +17,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Malgun Got
 header{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;padding:10px 16px 8px}
 .hrow{display:flex;align-items:center;gap:10px}
 .hrow b{font-size:17px}
-#updNow{font-size:12px;font-weight:700;background:#ffd54a;color:#222;border:0;border-radius:8px;padding:4px 9px;white-space:nowrap}
+#updNow{margin-left:auto;font-size:12px;font-weight:700;background:#ffd54a;color:#222;border:0;border-radius:8px;padding:4px 9px;white-space:nowrap}
 .hrow{flex-wrap:wrap}
 #ver{font-size:12px;background:rgba(255,255,255,.15);padding:2px 7px;border-radius:8px}
 #led{margin-left:auto;font-size:13px;display:flex;align-items:center;gap:6px;white-space:nowrap}
@@ -101,7 +101,7 @@ footer{max-width:640px;margin:0 auto;padding:0 16px 28px}
 </head>
 <body>
 <header>
-  <div class="hrow"><span id="ver"></span><b>RM200 측색계 앱</b><button id="updNow" title="지금 바로 새 판이 있는지 확인합니다. 새 판이 있으면 ① 받기 N% → ② 설치 N% 뒤 저절로 다시 켜지고, 없으면 '최신판입니다'라고 알려 드립니다. 측정 기록은 그대로 남습니다.">⟳ 업데이트</button><span id="led"><i id="dot"></i><span id="ledt">기계 없음</span></span></div>
+  <div class="hrow"><span id="ver"></span><b>RM200 측색계 앱</b><span id="led"><i id="dot"></i><span id="ledt">기계 없음</span></span><button id="updNow" title="지금 바로 새 판이 있는지 확인합니다. 새 판이 있으면 ① 받기 N% → ② 설치 N% 뒤 저절로 다시 켜지고, 없으면 '최신판입니다'라고 알려 드립니다. 측정 기록은 그대로 남습니다.">⟳ 업데이트</button></div>
   <div id="online"></div>
   <div id="newv"><button id="newvb">새 판 확인</button> <button id="quit" style="background:#c62828;color:#fff;font-weight:700">마치기</button></div>
 </header>
@@ -331,7 +331,7 @@ footer{max-width:640px;margin:0 auto;padding:0 16px 28px}
 })();
 
 'use strict';
-const VER = '0.67';
+const VER = '0.68';
 const VID = 0x0765, PID = 0x6001;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

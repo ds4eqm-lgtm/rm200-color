@@ -1,5 +1,5 @@
 {
- "ver": "0.67",
+ "ver": "0.68",
  "files": {
   "make_shortcut.py": "f8bfe70f0ebaedc0a7c784fafc580a42ec0d826f45f339a5b589e4b0a3439223",
   "materials.json": "9c74d1bc0a57426ebc7a72194da2b6410871ba052d038e187a596fe41771b86f",
@@ -14,5 +14,5 @@
   "xrite_sync.py": "8c26c218704ef012744c4aebdacfa62f4d0f02e35125aeac7a8b08c28a5461c2"
  },
  "full": false,
- "note": "맨 위 [⟳ 업데이트] 단추 (지금 바로 새 판 확인·받기 N%·설치 N%)"
+ "note": "업데이트 단추 오른쪽 맨 위 (앱·웹앱)"
 }
