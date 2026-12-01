@@ -37,6 +37,12 @@ def _get(url):
 def check(cur):
     """새 판 정보(dict) 또는 None."""
     info = json.loads(_get(f"{RAW}/update/version.json").decode("utf-8"))
+    try:   # Ver 0.73: 깃허브 페이지 쪽도 읽어 더 높은 번호를 씀(한 곳이 몇 분 늦게 바뀌어도 "최신판"이라 잘못 말하지 않게)
+        p = json.loads(_get("https://ds4eqm-lgtm.github.io/rm200-color/update/version.json").decode("utf-8"))
+        if vkey(p.get("ver")) > vkey(info.get("ver")):
+            info = p
+    except Exception:
+        pass
     if vkey(info.get("ver")) > vkey(cur):
         return info
     return None
