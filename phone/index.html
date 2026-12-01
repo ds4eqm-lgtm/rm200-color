@@ -282,13 +282,11 @@ footer{max-width:640px;margin:0 auto;padding:0 16px 28px}
   </div>
 </footer>
 <div id="sheet"><div class="in">
-  <h3 style="margin:0 0 6px">설치하시겠습니까?</h3>
+  <h3 style="margin:0 0 6px">바탕화면에 애플리케이션을 설치하시겠습니까?</h3>
   <div class="note" id="shnote"></div>
-  <label><input type="checkbox" id="c1" checked>홈 화면(바탕화면)에 바로가기</label>
-  <label><input type="checkbox" id="c2" checked>시작 화면(앱 목록)에 넣기</label>
-  <label><input type="checkbox" id="c3">작업 표시줄(독)에 고정 — 안내만</label>
-  <button class="big" id="shok" style="margin-top:8px">설치</button>
-  <button class="sub" id="shno">닫기</button>
+  <span style="display:none"><input type="checkbox" id="c1" checked><input type="checkbox" id="c2" checked><input type="checkbox" id="c3"></span>
+  <button class="big" id="shok" style="margin-top:8px">네</button>
+  <button class="sub" id="shno">아니오</button>
 </div></div>
 <div id="qrbox" style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:16">
   <div style="background:#fff;border-radius:16px;padding:20px;text-align:center;max-width:92vw">
@@ -331,7 +329,7 @@ footer{max-width:640px;margin:0 auto;padding:0 16px 28px}
 })();
 
 'use strict';
-const VER = '0.71';
+const VER = '0.72';
 const VID = 0x0765, PID = 0x6001;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1534,7 +1532,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); bip = e; });
 addEventListener('appinstalled', () => toast('설치했습니다. 홈 화면(바탕화면)의 아이콘으로 여십시오.'));
 $('inst').onclick = () => {
   $('shnote').textContent = IS_IOS ? (KAKAO ? '카카오톡 안에서는 설치가 안 됩니다. 사파리로 엽니다.' : '아이폰·아이패드는 설치 파일(프로필)을 받아 [설정]에서 [설치]를 누르면 홈 화면에 아이콘이 생깁니다.')
-    : bip ? '아래를 고르고 [설치]를 누르십시오.' : '브라우저 메뉴의 "홈 화면에 추가" 또는 "앱 설치"로 만듭니다.';
+    : bip ? '' : IS_WIN ? '[네]를 누르면 바로가기 만들기 파일을 받습니다. 받은 파일을 한 번 열면 바탕화면에 아이콘이 생깁니다.' : '';
   $('sheet').style.display = 'flex';
 };
 $('shno').onclick = () => $('sheet').style.display = 'none';
@@ -1551,10 +1549,50 @@ $('shok').onclick = async () => {
     return;
   }
   if (bip){ bip.prompt(); bip = null; if ($('c3').checked) toast('설치 뒤 아이콘을 오른쪽 단추로 눌러 "작업 표시줄에 고정"을 고르십시오'); return; }
+  // Ver 0.72: PC 브라우저가 설치 창을 주지 않을 때(이미 설치함, 웨일·파이어폭스 등)도 바탕화면 바로가기를 꼭 만든다
+  if (IS_WIN) return winShortcut($('c1').checked, $('c2').checked);
+  if (/Mac/.test(UA) && !IS_IOS) return dlFile('RM200_Color.webloc', '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>URL</key><string>' + HOME_URL + '</string></dict></plist>', 'application/octet-stream', '받은 파일을 바탕화면(또는 Dock)으로 끌어다 놓으십시오');
+  if (/Linux/.test(UA) && !IS_ANDROID) return dlFile('rm200-color.desktop', '[Desktop Entry]\nType=Link\nName=RM200 측색계\nIcon=web-browser\nURL=' + HOME_URL + '\n', 'application/octet-stream', '받은 파일을 바탕화면 폴더에 넣으십시오');
   if (IS_ANDROID && !/Chrome/.test(UA) || KAKAO && IS_ANDROID){ location.href = 'intent://' + location.href.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end'; return; }
   toast(/Firefox/.test(UA) ? '주소창 옆 별(☆) 또는 메뉴 → 바로가기로 만드십시오' : /Safari/.test(UA) && /Mac/.test(UA) ? '사파리 메뉴 [파일] → [Dock에 추가]를 누르십시오' : '브라우저 메뉴(⋮) → "홈 화면에 추가" 또는 "앱 설치"를 누르십시오');
 };
 
+const IS_WIN = /Windows/i.test(UA);
+function dlFile(name, text, type, msg){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 1500);
+  toast(msg);
+}
+/** Ver 0.72: 윈도우 — 두 번 누르면 바탕화면(과 시작 메뉴)에 전용 아이콘 바로가기를 만들고 스스로 지워지는 .bat */
+function winShortcut(desk, start){
+  const dirs = ["[Environment]::GetFolderPath('Desktop')"].filter(() => desk !== false);
+  if (start) dirs.push("[Environment]::GetFolderPath('Programs')");
+  if (!dirs.length) dirs.push("[Environment]::GetFolderPath('Desktop')");
+  const ps = [
+    "$ErrorActionPreference='SilentlyContinue'",
+    "$d=Join-Path $env:LOCALAPPDATA 'RM200Color'; New-Item -ItemType Directory -Force -Path $d | Out-Null",
+    "$ico=Join-Path $d 'rm200color.ico'",
+    "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12",
+    "try{ Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/ds4eqm-lgtm/rm200-color/main/app/rm200color.ico' -OutFile $ico }catch{}",
+    "$u='" + HOME_URL + "'",
+    "$b=@((Join-Path $env:ProgramFiles 'Google\\Chrome\\Application\\chrome.exe'),(Join-Path ${env:ProgramFiles(x86)} 'Google\\Chrome\\Application\\chrome.exe'),(Join-Path $env:LOCALAPPDATA 'Google\\Chrome\\Application\\chrome.exe'),(Join-Path ${env:ProgramFiles(x86)} 'Microsoft\\Edge\\Application\\msedge.exe'),(Join-Path $env:ProgramFiles 'Microsoft\\Edge\\Application\\msedge.exe')) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1",
+    "$sh=New-Object -ComObject WScript.Shell; $n=0",
+    "foreach($x in @(" + dirs.join(',') + ")){",
+    "  if(-not $x){continue}",
+    "  if($b){ $s=$sh.CreateShortcut((Join-Path $x 'RM200 측색계 웹앱.lnk')); $s.TargetPath=$b; $s.Arguments='--app='+$u }",
+    "  else { $s=$sh.CreateShortcut((Join-Path $x 'RM200 측색계 웹앱.lnk')); $s.TargetPath=(Join-Path $env:WINDIR 'explorer.exe'); $s.Arguments=$u }",
+    "  if(Test-Path $ico){ $s.IconLocation=$ico+',0' }; $s.Description='RM200 측색계 (모바일 폰 앱과 같은 화면)'; $s.Save(); $n++",
+    "}",
+    "ie4uinit.exe -show",
+    "if($n -gt 0){ Write-Host 'RM200 측색계 웹앱 바로가기를 바탕화면에 만들었습니다.' } else { Write-Host '바로가기를 만들지 못했습니다.' }",
+    "Start-Sleep -Seconds 3"
+  ].join('\r\n');
+  let bin = ''; for (let i = 0; i < ps.length; i++){ const c = ps.charCodeAt(i); bin += String.fromCharCode(c & 255, c >> 8); }
+  const bat = '@echo off\r\nchcp 65001 >nul\r\npowershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand ' + btoa(bin) + '\r\n(goto) 2>nul & del "%~f0"\r\n';
+  dlFile('RM200_Color_shortcut.bat', bat, 'application/octet-stream',
+    '받은 "RM200_Color_shortcut.bat" 을 두 번 누르십시오(브라우저가 확인을 물으면 [유지]·[계속]). 바탕화면에 RM200 측색계 웹앱 아이콘이 생기고, 이 파일은 저절로 지워집니다.');
+  return true;
+}
 if (window.RMAPP){
   $('inst').onclick = () => { const r = RMAPP.pin(); toast(r === 'ok' ? '바탕화면에 아이콘을 만들었습니다' : '앱 서랍의 RM200 측색계 아이콘을 길게 눌러 홈 화면에 끌어다 놓으십시오'); };
 } else if (IS_ANDROID){ $('apkget').classList.remove('hidden'); $('apkget').style.display = 'block'; $('apknote').classList.remove('hidden'); }

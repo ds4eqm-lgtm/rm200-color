@@ -1316,7 +1316,7 @@ class AdvisorApp(tk.Tk):
         sb("다른 앱", lambda: self._share('other'), '#607d8b')
         sb("QR 코드", lambda: self._share('qr'), '#111111')
         # Ver 0.70: 메뉴 안에 숨어 있던 바로가기 만들기를 아래 줄에 늘 보이게
-        tk.Button(bar, text="바탕화면에 바로가기", command=lambda: self._install_dialog(), relief=tk.FLAT,
+        tk.Button(bar, text="바탕화면에 바로가기", command=lambda: self._install_simple(), relief=tk.FLAT,
                   bg='#2e7d32', fg='white', activebackground='#1b5e20', activeforeground='white', cursor='hand2',
                   font=('맑은 고딕', 9, 'bold'), padx=10, pady=1).pack(side=tk.RIGHT, padx=(6, 2), pady=3)
 
@@ -1814,6 +1814,36 @@ class AdvisorApp(tk.Tk):
     def _lnk_have(self):
         return {k: any(os.path.exists(os.path.join(d, 'RM200 측색계.lnk')) for d in L)
                 for k, L in self._lnk_dirs().items()}
+
+    def _install_simple(self):
+        """Ver 0.72: 누르면 한 번만 묻고 [예]면 바로 바탕화면·시작 메뉴에 만든다."""
+        have = any(self._lnk_have().values())
+        q = "바탕화면에 애플리케이션을 설치하시겠습니까?"
+        if have:
+            q += "\n(이미 있는 아이콘은 새 아이콘으로 바뀝니다)"
+        if not messagebox.askyesno("바탕화면에 바로가기", q, parent=self):
+            return
+        self._set_status("바탕화면에 바로가기를 만드는 중입니다...")
+
+        res = []
+        threading.Thread(target=lambda: res.append(self._make_shortcuts(True, True, False)), daemon=True).start()
+
+        def wait(n=0):   # 화면은 멈추지 않고, 끝나면 알림 (다른 일꾼에서 화면을 건드리지 않음)
+            if res:
+                return self._install_done(res[0])
+            if n < 600:
+                self.after(200, lambda: wait(n + 1))
+            else:
+                self._install_done(False)
+        wait()
+
+    def _install_done(self, ok):
+        if ok:
+            self._set_status("바탕화면과 시작 메뉴에 RM200 측색계 아이콘을 만들었습니다.")
+            messagebox.showinfo("바탕화면에 바로가기", "설치했습니다.\n바탕화면의 RM200 측색계 아이콘으로 여십시오.", parent=self)
+        else:
+            self._set_status("바로가기를 만들지 못했습니다.")
+            messagebox.showinfo("바탕화면에 바로가기", "바로가기를 만들지 못했습니다.\n압축을 푼 폴더의 \"바탕화면_바로가기_만들기.bat\" 를 두 번 눌러 주십시오.", parent=self)
 
     def _install_dialog(self):
         have = self._lnk_have()
