@@ -797,6 +797,11 @@ class AdvisorApp(tk.Tk):
                                   activebackground='#ffca28', relief=tk.FLAT, padx=14, pady=2, cursor='hand2',
                                   command=self._upd_now)
         self._upd_btn.pack(side=tk.RIGHT, padx=6, pady=3)
+        # Ver 0.75 (지침 37): [⟳ 업데이트] 바로 왼쪽 [📌 바탕화면 바로가기] → 설치하시겠습니까? → 체크로 고르기
+        self._sc_btn = tk.Button(self._menubar, text="📌 바탕화면 바로가기", font=self.MENU_FONT, bg='#2e7d32', fg='white',
+                                 activebackground='#1b5e20', activeforeground='white', relief=tk.FLAT, padx=12, pady=2,
+                                 cursor='hand2', command=self._sc_top)
+        self._sc_btn.pack(side=tk.RIGHT, padx=(6, 0), pady=3)
         self._menu_win = None
         self._menu_cur = None
         self.bind_all('<Escape>', lambda e: self._menu_close(), add='+')
@@ -1315,10 +1320,7 @@ class AdvisorApp(tk.Tk):
         sb("메일", lambda: self._share('mail'), '#1e6fd9')
         sb("다른 앱", lambda: self._share('other'), '#607d8b')
         sb("QR 코드", lambda: self._share('qr'), '#111111')
-        # Ver 0.70: 메뉴 안에 숨어 있던 바로가기 만들기를 아래 줄에 늘 보이게
-        tk.Button(bar, text="바탕화면에 바로가기", command=lambda: self._install_simple(), relief=tk.FLAT,
-                  bg='#2e7d32', fg='white', activebackground='#1b5e20', activeforeground='white', cursor='hand2',
-                  font=('맑은 고딕', 9, 'bold'), padx=10, pady=1).pack(side=tk.RIGHT, padx=(6, 2), pady=3)
+        # Ver 0.75: 아래 줄 바로가기 단추는 오른쪽 위 [📌 바탕화면 바로가기] 하나로 합침 (지침 14·37)
 
     # ---- 주소 나눠 주기 ----
     def _share(self, how):
@@ -1845,18 +1847,26 @@ class AdvisorApp(tk.Tk):
             self._set_status("바로가기를 만들지 못했습니다.")
             messagebox.showinfo("바탕화면에 바로가기", "바로가기를 만들지 못했습니다.\n압축을 푼 폴더의 \"바탕화면_바로가기_만들기.bat\" 를 두 번 눌러 주십시오.", parent=self)
 
-    def _install_dialog(self):
+    def _sc_top(self):
+        """Ver 0.75 (지침 37): 오른쪽 위 단추 → 설치하시겠습니까? → 고르기 창."""
+        have = any(self._lnk_have().values())
+        q = ("RM200 측색계 바로가기가 이미 있습니다.\n새 아이콘으로 바꾸시겠습니까?" if have
+             else "RM200 측색계 바탕화면 바로가기를 설치하시겠습니까?")
+        if messagebox.askyesno("📌 바탕화면 바로가기", q, parent=self):
+            self._install_dialog(asked=True)
+
+    def _install_dialog(self, asked=False):
         have = self._lnk_have()
-        if any(have.values()):
+        if any(have.values()) and not asked:
             if not messagebox.askyesno("바로가기", "RM200 측색계 바로가기가 이미 있습니다.\n새 아이콘으로 바꾸시겠습니까?", parent=self):
                 return
         w = tk.Toplevel(self); w.title("설치 선택"); w.configure(bg='#ffffff'); w.transient(self)
         tk.Label(w, text="RM200 측색계 설치", bg='#ffffff', fg='#1e3a5f',
                  font=('맑은 고딕', 14, 'bold')).pack(padx=20, pady=(14, 8), anchor='w')
         v = {k: tk.BooleanVar(value=d) for k, d in
-             (('desk', True), ('start', True), ('boot', False), ('task', False))}
-        for k, txt in (('desk', "바탕화면에 바로가기"), ('start', "시작 화면(메뉴)에 고정"),
-                       ('boot', "컴퓨터 켤 때 같이 시작"), ('task', "작업 표시줄에 고정")):
+             (('desk', True), ('start', True), ('boot', bool(have.get('boot'))), ('task', True))}
+        for k, txt in (('boot', "컴퓨터 켤 때 같이 시작"), ('start', "시작 화면 고정 (시작 메뉴에 넣고 고정해 봄)"),
+                       ('task', "작업 표시줄 고정 (윈도우가 막으면 누를 곳을 알려 드림)"), ('desk', "바탕화면 바로가기")):
             tk.Checkbutton(w, text=txt, variable=v[k], bg='#ffffff', font=('맑은 고딕', 12),
                            anchor='w').pack(padx=24, anchor='w')
         msg = tk.StringVar(value="")
@@ -1864,17 +1874,48 @@ class AdvisorApp(tk.Tk):
                  font=('맑은 고딕', 9)).pack(padx=20, pady=(6, 0), anchor='w')
 
         def go():
-            res = self._make_shortcuts(v['desk'].get(), v['start'].get(), v['boot'].get())
+            res = self._make_shortcuts(v['desk'].get(), v['start'].get() or v['task'].get(), v['boot'].get())
+            if not v['boot'].get():
+                for d in self._lnk_dirs()['boot']:
+                    try:
+                        os.remove(os.path.join(d, 'RM200 측색계.lnk'))
+                    except Exception:
+                        pass
             t = "만들었습니다." if res else "만들지 못했습니다."
+            pins = self._pin_try(v['start'].get(), v['task'].get()) if res else {}
+            if v['start'].get():
+                t += "\n시작 화면 고정: " + ("했습니다." if pins.get('S') else
+                      "윈도우가 막았습니다. 시작 → 모든 앱 → RM200 측색계 오른쪽 클릭 → [시작 화면에 고정]을 눌러 주십시오.")
             if v['task'].get():
-                t += ("\n작업 표시줄 고정은 윈도우가 프로그램이 직접 하는 것을 막아 두었습니다. "
-                      "바탕화면의 RM200 측색계 아이콘을 오른쪽 클릭 → [작업 표시줄에 고정]을 눌러 주십시오.")
+                t += "\n작업 표시줄 고정: " + ("했습니다." if pins.get('B') else
+                      "윈도우가 프로그램이 직접 하는 것을 막아 두었습니다. "
+                      "바탕화면의 RM200 측색계 아이콘을 오른쪽 클릭 → [작업 표시줄에 고정]을 눌러 주십시오 (윈도우 11은 [추가 옵션 표시] 안).")
             msg.set(t)
             b.config(text="닫기", command=w.destroy)
         b = tk.Button(w, text="설치", command=go, relief=tk.FLAT, bg='#1e6fd9', fg='white',
                       activebackground='#1557b0', activeforeground='white', cursor='hand2',
                       font=('맑은 고딕', 12, 'bold'), padx=20, pady=5)
         b.pack(pady=12)
+
+    def _pin_try(self, start, bar):
+        """Ver 0.75: 시작 메뉴 바로가기로 시작 화면·작업 표시줄 고정을 해 본다. 결과 {'S':bool,'B':bool}."""
+        if os.name != 'nt' or not (start or bar):
+            return {}
+        import base64, subprocess
+        ps = ("$p=Join-Path ([Environment]::GetFolderPath('Programs')) 'RM200 측색계.lnk';"
+              "function Pin($re){try{$v=@((New-Object -ComObject Shell.Application).Namespace((Split-Path $p)).ParseName((Split-Path $p -Leaf)).Verbs()|"
+              "?{($_.Name -replace '&','') -match $re});if($v.Count){$v[0].DoIt();return 1}}catch{};0};"
+              + ("$a=Pin '시작 화면에 고정|Pin to Start';" if start else "$a=0;")
+              + ("$b=Pin '작업 표시줄에 고정|Pin to taskbar';" if bar else "$b=0;")
+              + "Write-Output (\"S$a B$b\")")
+        try:
+            r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand",
+                                base64.b64encode(ps.encode('utf-16-le')).decode()],
+                               creationflags=0x08000000, timeout=40, capture_output=True, text=True)
+            o = r.stdout or ''
+            return {'S': 'S1' in o, 'B': 'B1' in o}
+        except Exception:
+            return {}
 
     def _make_shortcuts(self, desk, start, boot):
         if os.name != 'nt':
