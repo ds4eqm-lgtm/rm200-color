@@ -1,10 +1,11 @@
 {
- "ver": "0.75",
+ "ver": "0.77",
  "files": {
+  "admlock_tk.py": "183e8bf1a67939e58380f38b2616037f26c50a3ffc47ffd66d10ff6daa564baa",
   "make_shortcut.py": "f8bfe70f0ebaedc0a7c784fafc580a42ec0d826f45f339a5b589e4b0a3439223",
   "materials.json": "9c74d1bc0a57426ebc7a72194da2b6410871ba052d038e187a596fe41771b86f",
   "pantone_fandecks.json": "4e7059ebef090795cfd2b323d264d95d1dc20501604776493657ee27bb2d5e0a",
-  "rm200_color.py": "b7fba9c433951ae37c57dd046bb14d9acf1ab14863c6c20f2d939d6cc9402547",
+  "rm200_color.py": "b90c54a65911cebcb067edcc6abd4338b3adcfe49f6358e548b827d94915816b",
   "rm200_safe.py": "933a48f4ae7d2f243f80046fcf59f89f021338b50bdc0f7e420f30ea9475d429",
   "rm200_sync.py": "4754f6cf96f53b0b015ea72609fabaeacd647833423d2103e18115c2d96a5f47",
   "rm200_update.py": "5e3aa58ff8734b944eefa37268c67c28eb64d87add1d1eb1fb44e2022f6c86d1",
@@ -14,5 +15,5 @@
   "xrite_sync.py": "8c26c218704ef012744c4aebdacfa62f4d0f02e35125aeac7a8b08c28a5461c2"
  },
  "full": false,
- "note": "오른쪽 위 [📌 바탕화면 바로가기]: 켤 때 같이 시작·시작 화면 고정·작업 표시줄 고정·바탕화면을 체크로 골라 만들기"
+ "note": "관리자 비밀번호 두 번·틀린 횟수·잠금 시간·Windows Hello, 기계 접근 차단 (⚠ 메뉴·지우기)"
 }

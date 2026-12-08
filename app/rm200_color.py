@@ -635,12 +635,156 @@ def format_result_palette(ref_lab, sample_lab, palette_name, mix):
 #  ГЛАВНОЕ ОКНО
 # ==========================================================================
 
+# ==========================================================================
+# Ver 0.76 (지침 32, 2026-12-04 대표님): 단추·칸 설명은 마우스를 5초 가만히 올려 두어야 뜬다.
+#   설명 창 = [📋 복사] [오늘 더 이상 보지 않기] [✕ 닫기], 위 띠를 끌면 그 자리에 고정, 저절로 닫히지 않음
+# ==========================================================================
+TIP5_TEXT = [  # (단추 글자 시작, 설명)
+    ("⟳ 업데이트", "지금 바로 새 판이 있는지 확인합니다. 새 판이 있으면 ① 새 판 받기 N% → ② 설치 N% 뒤 저절로 다시 켜지고, 없으면 '최신판입니다'라고 알려 드립니다.\n누르지 않아도 켤 때 저절로 확인합니다. 측정 기록·설정은 그대로 남습니다."),
+    ("📌 바탕화면 바로가기", "바탕화면 바로가기를 만듭니다. '설치하시겠습니까?'를 묻고 이어서 네 가지를 체크로 고릅니다:\n· 컴퓨터 켤 때 같이 시작\n· 시작 화면 고정\n· 작업 표시줄 고정\n· 바탕화면 바로가기\n이미 있으면 새 아이콘으로 바꿀지 묻습니다."),
+    ("경고 보기", "기계나 연결에 문제가 있을 때 그 내용을 자세히 봅니다."),
+    ("USB 다시 연결", "RM200 측색계와 USB 연결을 끊었다가 다시 잇습니다. 기계가 대답하지 않을 때 누르세요."),
+    ("교정하기", "기계 교정(흰색 기준 맞추기)을 합니다. 교정 기간이 지나면 측정값이 틀어질 수 있습니다. 화면 안내대로 하세요."),
+    ("팬덱 새 판 확인", "기계에 든 팬톤 견본책(팬덱) 자료가 새 판이 있는지 확인합니다."),
+    ("계산하기", "고른 두 색의 차이(ΔE)를 계산합니다. 1 이하면 합격, 3 이상이면 불합격이 기본입니다 (바꿀 수 있음)."),
+    ("기계에서 최근 2개 가져오기", "기계로 마지막에 잰 두 색을 가져와 양쪽 칸에 넣습니다."),
+    ("RM200 다시 연결", "RM200 측색계를 다시 연결합니다."),
+    ("측정", "기계에 측정 명령을 보냅니다. 기계 끝을 재려는 물건에 대고 누르세요."),
+    ("가져오기", "기계에서 마지막으로 잰 색을 가져옵니다."),
+    ("우리 물건에서 찾기", "잰 색과 가장 가까운 우리 회사 물건(데코타일 등)을 찾습니다."),
+    ("팬톤에서 찾기", "잰 색과 가장 가까운 팬톤 색을 1~5위로 찾습니다."),
+    ("팔레트 추가", "색을 모아 둘 새 팔레트를 만듭니다."),
+    ("자식 폴더 추가", "고른 팔레트 안에 폴더를 하나 더 만듭니다."),
+    ("이름 바꾸기", "고른 팔레트(폴더) 이름을 바꿉니다."),
+    ("새 색 측정해 넣기", "기계로 새로 잰 색을 이 팔레트에 넣습니다."),
+    ("직접 입력", "L*a*b* 값을 손으로 적어 색을 넣습니다."),
+    ("색 복사", "고른 색의 값을 복사합니다. 엑셀·카톡에 붙여넣을 수 있습니다."),
+    ("출장에서 잰 색", "출장 때 기계에 저장해 둔 색들을 한꺼번에 불러옵니다."),
+    ("모두 읽기", "기계 정보(배터리·온도·설정값 등)를 모두 읽어 옵니다."),
+    ("지금 시각으로 맞추기", "기계 시계를 이 PC 시각으로 맞춥니다."),
+    ("목록 새로 고침", "목록을 다시 읽어 옵니다."),
+    ("고른 팬덱 켜기", "고른 팬톤 견본책을 기계에서 찾기 대상으로 켭니다."),
+    ("고른 팬덱 끄기", "고른 팬톤 견본책을 찾기 대상에서 뺍니다."),
+    ("교정 상태 보기", "마지막 교정 날짜와 상태를 봅니다."),
+    ("닫기", "이 창을 닫습니다."),
+]
+
+
+class Tip5Tk:
+    DWELL = 5000
+
+    def __init__(self, root, key='rm200'):
+        self.root = root; self.cur = None; self.job = None; self.pos = (0, 0); self.win = None; self.pinned = False
+        self.off = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'tip5_%s.txt' % key)
+        root.bind_all('<Enter>', self._arm, add='+'); root.bind_all('<Motion>', self._move, add='+')
+        root.bind_all('<Leave>', self._leave, add='+'); root.bind_all('<ButtonPress>', self._stop, add='+')
+        root.bind_all('<Key>', self._stop, add='+')
+
+    def _dayoff(self):
+        try:
+            with open(self.off, encoding='utf-8') as f: return f.read().strip() == dt.date.today().isoformat()
+        except Exception: return False
+
+    def _text(self, w):
+        t = getattr(w, 'tip5', None)
+        if t: return t
+        try: lbl = str(w.cget('text')).replace('\n', ' ').strip()
+        except Exception: lbl = ''
+        cls = w.winfo_class()
+        if lbl:
+            for k, v in TIP5_TEXT:
+                if lbl.startswith(k): return v
+            if cls in ('Button', 'TButton'): return '[%s] 단추입니다. 누르면 "%s" 일을 합니다.' % (lbl[:40], lbl[:40])
+            if cls in ('Checkbutton', 'TCheckbutton'): return '[%s] 체크 칸입니다. 누르면 켜지고 다시 누르면 꺼집니다.' % lbl[:40]
+            if cls in ('Radiobutton', 'TRadiobutton'): return '[%s] 고르기 단추입니다. 여러 개 가운데 하나를 고릅니다.' % lbl[:40]
+            return None
+        if cls in ('Entry', 'TEntry', 'Spinbox', 'TSpinbox'): return '글자나 숫자를 적는 칸입니다. 눌러서 적으세요.'
+        if cls in ('TCombobox',): return '고르기 칸입니다. 눌러서 목록에서 하나를 고르세요.'
+        return None
+
+    def _arm(self, e):
+        w = e.widget
+        if not hasattr(w, 'winfo_class') or (self.win and str(w).startswith(str(self.win))): return
+        self.cur = w; self.pos = (e.x_root, e.y_root); self._restart()
+
+    def _move(self, e):
+        if e.widget is not self.cur: return self._arm(e)
+        if abs(e.x_root - self.pos[0]) + abs(e.y_root - self.pos[1]) > 6:
+            self.pos = (e.x_root, e.y_root); self._restart()
+
+    def _restart(self):
+        if self.job: self.root.after_cancel(self.job); self.job = None
+        if self._dayoff(): return
+        self.job = self.root.after(self.DWELL, self._fire)
+
+    def _leave(self, e):
+        if e.widget is self.cur: self._stop()
+
+    def _stop(self, e=None):
+        if self.job: self.root.after_cancel(self.job); self.job = None
+
+    def _fire(self):
+        self.job = None; w = self.cur
+        try:
+            if not w or not w.winfo_exists(): return
+        except Exception: return
+        t = self._text(w)
+        if t: self.show(t, self.pos)
+
+    def close(self):
+        self.pinned = False
+        if self.win:
+            try: self.win.destroy()
+            except Exception: pass
+        self.win = None
+
+    def show(self, text, pos):
+        keep = None
+        if self.win and self.pinned:
+            keep = (self.win.winfo_x(), self.win.winfo_y())
+        self.close()
+        w = self.win = tk.Toplevel(self.root); w.overrideredirect(True); w.attributes('-topmost', True)
+        bg = '#102a43'; w.configure(bg=bg)
+        head = tk.Label(w, text='⠿ 끌어서 옮기면 그 자리에 고정됩니다', bg=bg, fg='#9fb3c8', font=('Malgun Gothic', 8), cursor='fleur')
+        head.pack(fill=tk.X, pady=(4, 0))
+        tk.Label(w, text=text, bg=bg, fg='white', font=('Malgun Gothic', 10), justify=tk.LEFT, wraplength=420, anchor='w').pack(fill=tk.X, padx=12, pady=(2, 2))
+        st = tk.Label(w, text='[닫기]를 누를 때까지 떠 있습니다', bg=bg, fg='#cfe3ff', font=('Malgun Gothic', 8), anchor='w'); st.pack(fill=tk.X, padx=12)
+        bar = tk.Frame(w, bg=bg); bar.pack(fill=tk.X, padx=8, pady=(6, 8))
+        def day():
+            try:
+                with open(self.off, 'w', encoding='utf-8') as f: f.write(dt.date.today().isoformat())
+            except Exception: pass
+            self.close()
+        def cp():
+            try: self.root.clipboard_clear(); self.root.clipboard_append(text); st.config(text='설명을 복사했습니다')
+            except Exception: pass
+        tk.Button(bar, text='✕ 닫기', command=self.close, bg='white', fg=bg, font=('Malgun Gothic', 9, 'bold'), relief=tk.FLAT, padx=8).pack(side=tk.RIGHT, padx=3)
+        tk.Button(bar, text='오늘 더 이상 보지 않기', command=day, bg='#334e68', fg='white', font=('Malgun Gothic', 9, 'bold'), relief=tk.FLAT, padx=8).pack(side=tk.RIGHT, padx=3)
+        tk.Button(bar, text='📋 복사', command=cp, bg='#334e68', fg='white', font=('Malgun Gothic', 9, 'bold'), relief=tk.FLAT, padx=8).pack(side=tk.RIGHT, padx=3)
+        drag = {}
+        def d0(e): drag['x'], drag['y'] = e.x, e.y
+        def d1(e):
+            w.geometry('+%d+%d' % (w.winfo_x() + e.x - drag.get('x', 0), w.winfo_y() + e.y - drag.get('y', 0)))
+            self.pinned = True; st.config(text='📌 고정됨 · [닫기]를 누를 때까지 떠 있습니다')
+        head.bind('<ButtonPress-1>', d0); head.bind('<B1-Motion>', d1)
+        w.update_idletasks()
+        if keep:
+            x, y = keep; self.pinned = True
+        else:
+            sw, sh = w.winfo_screenwidth(), w.winfo_screenheight(); ww, wh = w.winfo_reqwidth(), w.winfo_reqheight()
+            x = max(4, min(sw - ww - 4, pos[0] - 20)); y = pos[1] + 22
+            if y + wh > sh - 40: y = max(4, pos[1] - wh - 12)
+        w.geometry('+%d+%d' % (x, y))
+
+
+
 class AdvisorApp(tk.Tk):
 
     def __init__(self, aperture=2, icc=None, timeout=25.0, threshold=1.0,
                  reboot_after=False, reconnect_after=False):
         super().__init__()
         self.title(f"RM200 측색계 Ver {APP_VERSION}  (Pantone CAPSURE)")
+        self.tip5 = Tip5Tk(self)  # Ver 0.76 (지침 32): 설명은 마우스 5초 머무름
         self.geometry("1220x920")
         self.minsize(1000, 720)
 
@@ -755,29 +899,46 @@ class AdvisorApp(tk.Tk):
     MENU_FONT = ('맑은 고딕', 12, 'bold')
     ITEM_FONT = ('맑은 고딕', 12)
 
+    # Ver 0.77 (지침 43·44): 관리자 비밀번호 두 번(또는 Windows Hello) — ⚠ 메뉴·지우기 기능 앞에서 묻기
+    @property
+    def _adm(self):
+        a = getattr(self, '_adm_obj', None)
+        if a is None:
+            from admlock_tk import AdmLock
+            base = os.environ.get('LOCALAPPDATA') or os.path.expanduser('~')
+            a = self._adm_obj = AdmLock('RM200 측색계', os.path.join(base, 'RM200Color', 'admin.json'))
+        return a
+
+    def _admw(self, what, fn):
+        def run(*a, **k):
+            if self._adm.need(self, what):
+                return fn(*a, **k)
+        return run
+
     def _build_menu(self):
         self._menus = [
             ("파일", [("출장에서 잰 색 한꺼번에 불러오기...", lambda: self._bulk_import()),
-                      ("측정 기록 파일(MeasDataV05.dat) 저장...", self._menu_save_dump), None,
+                      ("⚠ 측정 기록 파일(MeasDataV05.dat) 저장...", self._admw("측정 기록 파일 저장", self._menu_save_dump)), None,
                       ("팔레트 모두 내보내기(JSON)...", self._on_palette_export_all),
-                      ("팔레트 가져오기(JSON)...", self._on_palette_import_all), None,
+                      ("⚠ 팔레트 가져오기(JSON)...", self._admw("팔레트 가져오기", self._on_palette_import_all)), None,
                       ("바탕화면·시작 메뉴 바로가기 (설치 선택)", lambda: self._install_dialog()), None,
                       ("끝내기", self._on_close)]),
             ("기계", [("연결", self._connect_async), ("다시 연결", self._menu_reconnect),
-                      ("기계 다시 켜기(재부팅)", self._menu_reboot),
-                      ("USB 다시 연결 (뽑았다 꽂은 것처럼)", lambda: self._usb_reset()),
-                      ("USB 드라이버 바꾸기 (새 PC에서 한 번)", lambda: self._driver_offer(force=True)),
-                      ("잘못 바뀐 USB 장치 되돌리기 (마우스·블루투스 등)", lambda: self._wrong_check(quiet=False)), None,
+                      ("⚠ 기계 다시 켜기(재부팅)", self._admw("기계 다시 켜기", self._menu_reboot)),
+                      ("⚠ USB 다시 연결 (뽑았다 꽂은 것처럼)", self._admw("USB 다시 연결", lambda: self._usb_reset())),
+                      ("⚠ USB 드라이버 바꾸기 (새 PC에서 한 번)", self._admw("USB 드라이버 바꾸기", lambda: self._driver_offer(force=True))),
+                      ("⚠ 잘못 바뀐 USB 장치 되돌리기 (마우스·블루투스 등)", self._admw("USB 장치 되돌리기", lambda: self._wrong_check(quiet=False))), None,
                       ("기계 정보", lambda: self._tab_go('기계 정보'))]),
             ("도구", [("기계 화면 사진 저장...", self._menu_screenshot),
                       ("온도 읽기", self._menu_temperature),
                       ("실시간 화면", lambda: self._tab_go('실시간 화면')),
-                      ("기계 원격 단추 (PC에서 기계 단추 누르기)", lambda: self._open_remote()), None,
+                      ("⚠ 기계 원격 단추 (PC에서 기계 단추 누르기)", self._admw("기계 원격 단추", lambda: self._open_remote())), None,
                       ("팬톤 색 보기", lambda: self._tab_go('팬톤 색 보기')),
-                      ("인터넷 표준 시각과 동기화", self._on_sync_time),
+                      ("⚠ 인터넷 표준 시각과 동기화", self._admw("기계 시각 맞추기", self._on_sync_time)),
                       ("새 판 확인 (깃허브)", lambda: self._upd_check(manual=True)),
                       ("이름 바꾸기 되돌리기", lambda: self._rename_undo()),
-                      ("엑스라이트 서버 업데이트 확인", lambda: self._xs_check(manual=True))]),
+                      ("엑스라이트 서버 업데이트 확인", lambda: self._xs_check(manual=True)), None,
+                      ("🔐 관리자 비밀번호 (두 번 넣기·틀린 횟수·잠금 시간·지문)", lambda: self._adm.open_settings(self))]),
             ("도움말", [(f"사용설명서 (Ver {APP_VERSION})", self._menu_manual),
                         ("프로그램 정보", self._menu_about)]),
         ]
@@ -7591,6 +7752,11 @@ def main():
 
     args = ap.parse_args()
 
+    for _nm, _w in (('_on_palette_delete', '팔레트 지우기'), ('_on_palette_entry_delete', '팔레트 색 지우기'), ('_on_files_delete', '기계 파일 지우기'),
+                    ('_on_fd_delete', '견본책 지우기'), ('_cm_del_item', '묶음 지우기'), ('_cm_del_rec', '시료 지우기')):
+        _f = getattr(AdvisorApp, _nm, None)
+        if _f:
+            setattr(AdvisorApp, _nm, (lambda f, w: lambda self, *a, **k: f(self, *a, **k) if self._adm.need(self, w) else None)(_f, _w))
     app = AdvisorApp(aperture=args.aperture, icc=args.icc,
                      timeout=args.timeout, threshold=args.threshold,
                      reboot_after=args.reboot_after_measure,
@@ -7601,6 +7767,7 @@ def main():
             app.iconbitmap(default=ico)
         except Exception:
             pass
+    app.after(300, lambda: None if app._adm.gate(app) else app.destroy())
     app.mainloop()
 
 

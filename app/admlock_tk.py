@@ -1,0 +1,306 @@
+# -*- coding: utf-8 -*-
+"""공통 관리자 잠금 - 파이썬 tkinter PC판 (대표님 지침 43·44, 2026-12-09)
+기준: 연차유급휴가계산기 Ver0.168~0.175, 웹판 admlock.js 와 같은 규칙
+- 관리자 기능은 관리자 비밀번호를 두 번 넣어야 열림 (프로그램을 닫을 때까지 다시 묻지 않음)
+- 틀린 횟수 1~10번, 잠금 시간 1~10분
+- 지문으로 열기 = Windows Hello (윈도우 헬로: 지문·얼굴·PIN), PowerShell 로 UserConsentVerifier 호출
+- 이 기기 기억하기: 계속 / 30·7·1일 / 하지 않음
+- 기계 접근 차단: 비밀번호 1초 5번 / 1분 30번 넘으면 60분 막음
+- 프로그램을 열 때도 묻기(설정에서 켤 때만)
+쓰는 법:
+    from admlock_tk import AdmLock
+    adm = AdmLock('RM200 측색계', path_to_json)
+    if adm.need(parent, '팔레트 지우기'): ...
+    adm.open_settings(parent)
+    adm.gate(parent)       # 열 때 묻기를 켰으면 묻고, 못 열면 False
+비밀번호는 저장하지 않고 PBKDF2 지문만 json 에 둡니다."""
+import os, json, time, hashlib, base64, subprocess, threading
+import tkinter as tk
+from tkinter import ttk, messagebox
+
+HELLO_PS = r"""
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$m=([System.WindowsRuntimeSystemExtensions].GetMethods()|?{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'})[0]
+$null=[Windows.Security.Credentials.UI.UserConsentVerifier,Windows.Security.Credentials.UI,ContentType=WindowsRuntime]
+function W($op,$t){$x=$m.MakeGenericMethod($t).Invoke($null,@($op));$x.Wait(-1)|Out-Null;$x.Result}
+if($args[0] -eq 'can'){W ([Windows.Security.Credentials.UI.UserConsentVerifier]::CheckAvailabilityAsync()) ([Windows.Security.Credentials.UI.UserConsentVerifierAvailability])}
+else{W ([Windows.Security.Credentials.UI.UserConsentVerifier]::RequestVerificationAsync($args[1])) ([Windows.Security.Credentials.UI.UserConsentVerificationResult])}
+"""
+
+
+def _hello(mode, msg=''):
+    """mode 'can' → 'Available' 등, 'ask' → 'Verified' 등. 윈도우가 아니거나 실패하면 ''"""
+    if os.name != 'nt':
+        return ''
+    try:
+        ps = os.path.join(os.environ.get('TEMP') or '.', 'adm_hello.ps1')
+        with open(ps, 'w', encoding='utf-8-sig') as f:
+            f.write(HELLO_PS)
+        r = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ps, mode, msg],
+                           capture_output=True, text=True, timeout=120, creationflags=0x08000000)
+        return (r.stdout or '').strip().splitlines()[-1] if (r.stdout or '').strip() else ''
+    except Exception:
+        return ''
+
+
+class AdmLock:
+    W = '⚠'
+
+    def __init__(self, name, path, font=('맑은 고딕', 12)):
+        self.name, self.path, self.font = name, path, font
+        self.unlocked = False
+        self.d = {}
+        try:
+            with open(path, encoding='utf-8') as f:
+                self.d = json.load(f) or {}
+        except Exception:
+            self.d = {}
+
+    # ---- 저장 ----
+    def _save(self):
+        try:
+            os.makedirs(os.path.dirname(self.path) or '.', exist_ok=True)
+            with open(self.path, 'w', encoding='utf-8') as f:
+                json.dump(self.d, f, ensure_ascii=False, indent=1)
+        except Exception:
+            pass
+
+    def cfg(self):
+        c = self.d.get('cfg')
+        return c if c and c.get('h') and c.get('s') else None
+
+    @staticmethod
+    def hash(pw, s):
+        return base64.b64encode(hashlib.pbkdf2_hmac('sha256', pw.encode('utf-8'), base64.b64decode(s), 150000, 32)).decode()
+
+    # ---- 기억·잠김 ----
+    def trusted(self):
+        c, t = self.cfg(), self.d.get('trust')
+        return bool(c and t and t.get('h') == c['h'] and (not t.get('until') or t['until'] > time.time()))
+
+    def ok(self):
+        c = self.cfg()
+        return (not c) or self.trusted() or self.unlocked
+
+    def rate(self, key='pw', ps=5, pm=30):
+        now = time.time(); r = self.d.setdefault('rate', {}).setdefault(key, {})
+        if r.get('bot', 0) > now:
+            return r['bot'] - now
+        t = [x for x in r.get('t', []) if now - x < 60] + [now]
+        r['t'] = t[-(pm + 5):]
+        if len([x for x in t if now - x < 1]) >= ps or len(t) >= pm:
+            r['bot'] = now + 3600; r['t'] = []
+        self._save()
+        return max(0, r.get('bot', 0) - now)
+
+    def bot_left(self):
+        now = time.time()
+        return max([0] + [v.get('bot', 0) - now for v in self.d.get('rate', {}).values()])
+
+    def lock_left(self):
+        return max(0, self.d.get('fail', {}).get('until', 0) - time.time(), self.bot_left())
+
+    def bio_on(self):
+        c, b = self.cfg(), self.d.get('bio')
+        return bool(c and b and b.get('h') == c['h'])
+
+    # ---- 비밀번호 두 번 창 ----
+    def need(self, parent, what='', full=False):
+        if self.ok():
+            return True
+        return self._ask(parent, what, full)
+
+    def _ask(self, parent, what, full):
+        c = self.cfg(); res = {'ok': False}
+        w = tk.Toplevel(parent); w.title('🔐 관리자 확인'); w.resizable(False, False)
+        try:
+            w.transient(parent); w.grab_set(); w.attributes('-topmost', True)
+        except Exception:
+            pass
+        f = tk.Frame(w, padx=18, pady=14); f.pack()
+        tk.Label(f, text='🔐 관리자 확인', font=(self.font[0], 15, 'bold')).pack(anchor='w')
+        tk.Label(f, text=self.name + (' · ' + what if what else '') + '\n관리자만 쓰는 기능입니다. 관리자 비밀번호를 두 번 넣어 주세요.',
+                 font=self.font, justify='left', fg='#444').pack(anchor='w', pady=(2, 8))
+        if self.bio_on():
+            tk.Button(f, text='👆 Windows Hello(지문·얼굴)로 열기', font=(self.font[0], 13, 'bold'), bg='#2b5fa8', fg='white',
+                      relief=tk.FLAT, padx=10, pady=6, command=lambda: bio()).pack(fill=tk.X, pady=(0, 6))
+        tk.Label(f, text='관리자 비밀번호', font=self.font).pack(anchor='w')
+        p1 = tk.Entry(f, show='●', font=(self.font[0], 15), width=26); p1.pack(fill=tk.X)
+        tk.Label(f, text='한 번 더', font=self.font).pack(anchor='w', pady=(6, 0))
+        p2 = tk.Entry(f, show='●', font=(self.font[0], 15), width=26); p2.pack(fill=tk.X)
+        see = tk.BooleanVar()
+        tk.Checkbutton(f, text='비밀번호 보기', variable=see, font=self.font,
+                       command=lambda: [e.config(show='' if see.get() else '●') for e in (p1, p2)]).pack(anchor='w')
+        tf = tk.Frame(f); tf.pack(anchor='w', pady=(4, 0))
+        tk.Label(tf, text='이 기기 기억하기', font=self.font).pack(side=tk.LEFT)
+        opts = [('계속 (관리자 본인 기기)', -1), ('30일', 30), ('7일', 7), ('1일', 1), ('하지 않음 (열 때마다 묻기)', 0)]
+        tv = tk.StringVar(value=opts[0][0])
+        ttk.Combobox(tf, textvariable=tv, values=[o[0] for o in opts], state='readonly', width=24, font=self.font).pack(side=tk.LEFT, padx=6)
+        msg = tk.Label(f, text='', font=(self.font[0], 12, 'bold'), fg='#c0392b', wraplength=380, justify='left'); msg.pack(anchor='w', pady=6)
+        bf = tk.Frame(f); bf.pack(fill=tk.X)
+        go = tk.Button(bf, text='🔓 들어가기', font=(self.font[0], 13, 'bold'), bg='#2e7d32', fg='white', relief=tk.FLAT, padx=12, pady=6)
+        go.pack(side=tk.LEFT, expand=True, fill=tk.X)
+        tk.Button(bf, text='🚪 나가기' if full else '닫기', font=self.font, bg='#777', fg='white', relief=tk.FLAT, padx=12, pady=6,
+                  command=lambda: close()).pack(side=tk.LEFT, padx=(8, 0))
+
+        def keep():
+            days = dict(opts).get(tv.get(), 0)
+            if days:
+                self.d['trust'] = {'h': c['h'], 'until': 0 if days < 0 else time.time() + days * 86400, 'days': days}
+            else:
+                self.d.pop('trust', None)
+
+        def done():
+            self.d['fail'] = {}; self.unlocked = True; keep(); self._save(); res['ok'] = True; w.destroy()
+            if not self.bio_on() and self.d.get('bioAsked') != c['h']:
+                self.d['bioAsked'] = c['h']; self._save()
+                parent.after(400, lambda: self._offer_bio(parent))
+
+        def close():
+            w.destroy()
+
+        def tick():
+            if not w.winfo_exists():
+                return
+            L = self.lock_left()
+            if L > 0:
+                s = int(L) + 1
+                msg.config(text=('⛔ 사람이 할 수 없는 빠르기로 계속 시도해 기계 접근으로 보고 막았습니다. ' if self.bot_left() > 0 else
+                                 '⛔ 비밀번호를 %d번 틀려 ' % c['n']) + '%d분 %d초 동안 넣을 수 없습니다' % (s // 60, s % 60))
+                go.config(state=tk.DISABLED)
+            elif str(go['state']) == 'disabled':
+                msg.config(text=''); go.config(state=tk.NORMAL)
+            w.after(1000, tick)
+
+        def try_go(e=None):
+            if self.lock_left() > 0:
+                return
+            if self.rate('pw') > 0:
+                return
+            a, b = p1.get(), p2.get()
+            if not a or not b:
+                msg.config(text='두 칸 모두 넣어 주세요'); return
+            if a == b and self.hash(a, c['s']) == c['h']:
+                done(); return
+            fl = self.d.setdefault('fail', {}); fl['n'] = fl.get('n', 0) + 1
+            p1.delete(0, tk.END); p2.delete(0, tk.END)
+            if fl['n'] >= c['n']:
+                fl['n'] = 0; fl['until'] = time.time() + c['m'] * 60
+            else:
+                msg.config(text='%s (%d/%d번 틀림, %d번 틀리면 %d분 동안 막힘)' % ('두 칸의 비밀번호가 서로 다릅니다' if a != b else '비밀번호가 맞지 않습니다', fl['n'], c['n'], c['n'], c['m']))
+            self._save(); p1.focus_set()
+
+        def bio():
+            if self.lock_left() > 0:
+                return
+            msg.config(text='Windows Hello 창을 확인해 주세요…')
+            def run():
+                r = _hello('ask', self.name + ' 관리자 확인')
+                w.after(0, lambda: done() if r == 'Verified' else msg.config(text='지문으로 열지 못했습니다 (%s). 비밀번호로 열어 주세요' % (r or '취소')))
+            threading.Thread(target=run, daemon=True).start()
+
+        go.config(command=try_go); p2.bind('<Return>', try_go); p1.bind('<Return>', lambda e: p2.focus_set())
+        w.protocol('WM_DELETE_WINDOW', close)
+        tick(); p1.focus_set()
+        if self.bio_on():
+            w.after(300, bio)
+        parent.wait_window(w)
+        return res['ok']
+
+    def _offer_bio(self, parent):
+        if _hello('can') != 'Available':
+            return
+        if messagebox.askyesno('👆 지문으로 열기', '다음부터 이 PC에서는 비밀번호 두 번 대신 Windows Hello(지문·얼굴·PIN)로 관리자 기능을 열까요?\n나중에 [🔐 관리자 비밀번호]에서 켜고 끌 수 있습니다.', parent=parent):
+            self.bio_enroll(parent)
+
+    def bio_enroll(self, parent):
+        if _hello('can') != 'Available':
+            messagebox.showinfo('지문으로 열기', '이 PC에서는 Windows Hello를 쓸 수 없습니다. 윈도우 설정 > 계정 > 로그인 옵션에서 먼저 켜 주세요.', parent=parent)
+            return False
+        if _hello('ask', self.name + ' 지문 등록') != 'Verified':
+            return False
+        self.d['bio'] = {'h': self.cfg()['h'], 'at': time.strftime('%Y-%m-%d %H:%M')}; self._save()
+        messagebox.showinfo('지문으로 열기', '✔ 이 PC에서 다음부터 Windows Hello로 관리자 기능이 열립니다.', parent=parent)
+        return True
+
+    # ---- 열 때 묻기 ----
+    def gate(self, parent):
+        c = self.cfg()
+        if not c or not c.get('open') or self.ok():
+            return True
+        return self._ask(parent, '프로그램 열기', True)
+
+    # ---- 설정 창 ----
+    def open_settings(self, parent):
+        c = self.cfg()
+        if c and not self.need(parent, '관리자 비밀번호 설정'):
+            return
+        w = tk.Toplevel(parent); w.title('🔐 관리자 비밀번호'); w.resizable(False, False)
+        try:
+            w.transient(parent); w.grab_set()
+        except Exception:
+            pass
+        f = tk.Frame(w, padx=18, pady=14); f.pack()
+        tk.Button(f, text='닫기', command=w.destroy, font=self.font).pack(anchor='e')
+        tk.Label(f, text='🔐 관리자 비밀번호', font=(self.font[0], 15, 'bold')).pack(anchor='w')
+        tk.Label(f, text=self.name + '의 관리자 기능(⚠ 표시)은 이 비밀번호를 두 번 넣어야 열립니다.\n정해 둔 횟수만큼 틀리면 정해 둔 시간 동안 넣을 수 없습니다.\n'
+                 '사람이 할 수 없는 빠르기(1초 5번, 1분 30번)로 넣으면 60분 막습니다.\n비밀번호를 잊으면 관리자 기능을 쓸 수 없습니다. 종이에 적어 두십시오.',
+                 font=self.font, justify='left', fg='#444').pack(anchor='w', pady=4)
+        tk.Label(f, text='지금: ' + ('켜짐 (%d번 틀리면 %d분 막힘)' % (c['n'], c['m']) if c else '꺼짐 (아직 정하지 않음)'),
+                 font=(self.font[0], 12, 'bold')).pack(anchor='w', pady=4)
+        tk.Label(f, text='새 비밀번호' + (' (횟수·시간만 바꾸려면 비워 두기)' if c else ' (4자 이상)'), font=self.font).pack(anchor='w')
+        n1 = tk.Entry(f, show='●', font=(self.font[0], 15)); n1.pack(fill=tk.X)
+        tk.Label(f, text='새 비밀번호 한 번 더', font=self.font).pack(anchor='w', pady=(6, 0))
+        n2 = tk.Entry(f, show='●', font=(self.font[0], 15)); n2.pack(fill=tk.X)
+        rf = tk.Frame(f); rf.pack(anchor='w', pady=8)
+        nv = tk.StringVar(value='%d번' % (c['n'] if c else 5)); mv = tk.StringVar(value='%d분' % (c['m'] if c else 10))
+        tk.Label(rf, text='틀린 횟수', font=self.font).pack(side=tk.LEFT)
+        ttk.Combobox(rf, textvariable=nv, values=['%d번' % i for i in range(1, 11)], state='readonly', width=5, font=self.font).pack(side=tk.LEFT, padx=4)
+        tk.Label(rf, text='틀리면  잠금 시간', font=self.font).pack(side=tk.LEFT)
+        ttk.Combobox(rf, textvariable=mv, values=['%d분' % i for i in range(1, 11)], state='readonly', width=5, font=self.font).pack(side=tk.LEFT, padx=4)
+        tk.Label(rf, text='동안 못 들어옴', font=self.font).pack(side=tk.LEFT)
+        ov = tk.BooleanVar(value=bool(c and c.get('open')))
+        tk.Checkbutton(f, text='프로그램을 열 때도 비밀번호 묻기 (프로그램 전체 잠금)', variable=ov, font=self.font).pack(anchor='w')
+        if c:
+            bf0 = tk.LabelFrame(f, text='👆 이 PC에서 Windows Hello(지문·얼굴)로 열기: ' + ('켜짐' if self.bio_on() else '꺼짐'), font=self.font, padx=8, pady=6)
+            bf0.pack(fill=tk.X, pady=6)
+            if self.bio_on():
+                tk.Button(bf0, text='지문으로 열기 끄기', font=self.font, command=lambda: (self.d.pop('bio', None), self._save(), w.destroy())).pack(anchor='w')
+            else:
+                tk.Button(bf0, text='👆 지문으로 열기 켜기', font=self.font, bg='#2b5fa8', fg='white',
+                          command=lambda: (self.bio_enroll(w), w.destroy())).pack(anchor='w')
+            if self.trusted():
+                tk.Button(f, text='이 PC 기억 지우기 (다음부터 다시 묻기)', font=self.font,
+                          command=lambda: (self.d.pop('trust', None), setattr(self, 'unlocked', False), self._save(), w.destroy())).pack(anchor='w', pady=4)
+
+        def save():
+            a, b = n1.get(), n2.get()
+            if not c and len(a) < 4:
+                messagebox.showwarning('관리자 비밀번호', '새 비밀번호를 4자 이상 넣어 주세요', parent=w); return
+            if a and len(a) < 4:
+                messagebox.showwarning('관리자 비밀번호', '새 비밀번호는 4자 이상입니다', parent=w); return
+            if a != b:
+                messagebox.showwarning('관리자 비밀번호', '새 비밀번호 두 칸이 서로 다릅니다', parent=w); return
+            x = dict(c or {})
+            if a:
+                x['s'] = base64.b64encode(os.urandom(16)).decode(); x['h'] = self.hash(a, x['s'])
+            x['n'] = int(nv.get().rstrip('번')); x['m'] = int(mv.get().rstrip('분')); x['open'] = bool(ov.get())
+            x['at'] = time.strftime('%Y-%m-%dT%H:%M:%S')
+            if self.d.get('trust'):
+                self.d['trust']['h'] = x['h']
+            self.d['cfg'] = x; self.d['fail'] = {}; self.unlocked = True; self._save(); w.destroy()
+            messagebox.showinfo('관리자 비밀번호', '✔ 저장했습니다 (%d번 틀리면 %d분 막힘). ⚠ 관리자 기능은 이제 두 번 넣어야 열립니다.' % (x['n'], x['m']), parent=parent)
+
+        def off():
+            if messagebox.askyesno('비밀번호 끄기', '관리자 비밀번호를 끌까요? 그러면 누구나 ⚠ 관리자 기능을 쓸 수 있습니다.', parent=w):
+                for k in ('cfg', 'bio', 'trust'):
+                    self.d.pop(k, None)
+                self._save(); w.destroy()
+
+        bb = tk.Frame(f); bb.pack(fill=tk.X, pady=(8, 0))
+        tk.Button(bb, text='💾 저장', font=(self.font[0], 13, 'bold'), bg='#2e7d32', fg='white', relief=tk.FLAT, padx=14, pady=5, command=save).pack(side=tk.LEFT)
+        if c:
+            tk.Button(bb, text='비밀번호 끄기', font=self.font, command=off).pack(side=tk.LEFT, padx=8)
+        tk.Button(bb, text='닫기', font=self.font, command=w.destroy).pack(side=tk.RIGHT)
+        n1.focus_set()
