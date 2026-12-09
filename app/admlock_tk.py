@@ -81,7 +81,7 @@ class AdmLock:
 
     def ok(self):
         c = self.cfg()
-        return (not c) or self.trusted() or self.unlocked
+        return (not c) or self.trusted()   # 지침 49 (2026-12-10): 들어갈 때마다 묻기
 
     def rate(self, key='pw', ps=5, pm=30):
         now = time.time(); r = self.d.setdefault('rate', {}).setdefault(key, {})
@@ -106,6 +106,26 @@ class AdmLock:
         return bool(c and b and b.get('h') == c['h'])
 
     # ---- 비밀번호 두 번 창 ----
+    @staticmethod
+    def _noclip(e, say=None):
+        """비밀번호 칸 복사·잘라내기·붙여넣기·오른쪽 단추 막기 (2026-12-10)"""
+        def blk(ev=None):
+            try:
+                (say or (lambda t: None))('⚠ 비밀번호 칸은 복사·붙여넣기를 막아 두었습니다. 직접 쳐 주세요')
+            except Exception:
+                pass
+            return 'break'
+        for seq in ('<<Copy>>', '<<Cut>>', '<<Paste>>', '<<PasteSelection>>', '<Control-c>', '<Control-x>', '<Control-v>',
+                    '<Control-C>', '<Control-X>', '<Control-V>', '<Shift-Insert>', '<Control-Insert>', '<Button-2>', '<Button-3>'):
+            try:
+                e.bind(seq, blk)
+            except Exception:
+                pass
+        try:
+            e.configure(exportselection=False)
+        except Exception:
+            pass
+
     def need(self, parent, what='', full=False):
         if self.ok():
             return True
@@ -129,13 +149,14 @@ class AdmLock:
         p1 = tk.Entry(f, show='●', font=(self.font[0], 15), width=26); p1.pack(fill=tk.X)
         tk.Label(f, text='한 번 더', font=self.font).pack(anchor='w', pady=(6, 0))
         p2 = tk.Entry(f, show='●', font=(self.font[0], 15), width=26); p2.pack(fill=tk.X)
+        self._noclip(p1, lambda t: msg.config(text=t)); self._noclip(p2, lambda t: msg.config(text=t))
         see = tk.BooleanVar()
         tk.Checkbutton(f, text='비밀번호 보기', variable=see, font=self.font,
                        command=lambda: [e.config(show='' if see.get() else '●') for e in (p1, p2)]).pack(anchor='w')
         tf = tk.Frame(f); tf.pack(anchor='w', pady=(4, 0))
         tk.Label(tf, text='이 기기 기억하기', font=self.font).pack(side=tk.LEFT)
         opts = [('계속 (관리자 본인 기기)', -1), ('30일', 30), ('7일', 7), ('1일', 1), ('하지 않음 (열 때마다 묻기)', 0)]
-        tv = tk.StringVar(value=opts[0][0])
+        tv = tk.StringVar(value=opts[4][0])   # 지침 49: 처음부터 [하지 않음]
         ttk.Combobox(tf, textvariable=tv, values=[o[0] for o in opts], state='readonly', width=24, font=self.font).pack(side=tk.LEFT, padx=6)
         msg = tk.Label(f, text='', font=(self.font[0], 12, 'bold'), fg='#c0392b', wraplength=380, justify='left'); msg.pack(anchor='w', pady=6)
         bf = tk.Frame(f); bf.pack(fill=tk.X)
@@ -229,7 +250,9 @@ class AdmLock:
         c = self.cfg()
         if not c or not c.get('open') or self.ok():
             return True
-        return self._ask(parent, '프로그램 열기', True)
+        r = self._ask(parent, '프로그램 열기', True)
+        self.unlocked = self.unlocked or r
+        return r
 
     # ---- 설정 창 ----
     def open_settings(self, parent):
@@ -253,6 +276,7 @@ class AdmLock:
         n1 = tk.Entry(f, show='●', font=(self.font[0], 15)); n1.pack(fill=tk.X)
         tk.Label(f, text='새 비밀번호 한 번 더', font=self.font).pack(anchor='w', pady=(6, 0))
         n2 = tk.Entry(f, show='●', font=(self.font[0], 15)); n2.pack(fill=tk.X)
+        self._noclip(n1); self._noclip(n2)
         rf = tk.Frame(f); rf.pack(anchor='w', pady=8)
         nv = tk.StringVar(value='%d번' % (c['n'] if c else 5)); mv = tk.StringVar(value='%d분' % (c['m'] if c else 10))
         tk.Label(rf, text='틀린 횟수', font=self.font).pack(side=tk.LEFT)

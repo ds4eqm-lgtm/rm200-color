@@ -1,7 +1,7 @@
 {
- "ver": "0.77",
+ "ver": "0.78",
  "files": {
-  "admlock_tk.py": "183e8bf1a67939e58380f38b2616037f26c50a3ffc47ffd66d10ff6daa564baa",
+  "admlock_tk.py": "d358a29bffdffe5971aab4925bb897f61f3bc9abdb3cc3834b8841c9e565a758",
   "make_shortcut.py": "f8bfe70f0ebaedc0a7c784fafc580a42ec0d826f45f339a5b589e4b0a3439223",
   "materials.json": "9c74d1bc0a57426ebc7a72194da2b6410871ba052d038e187a596fe41771b86f",
   "pantone_fandecks.json": "4e7059ebef090795cfd2b323d264d95d1dc20501604776493657ee27bb2d5e0a",
@@ -15,5 +15,5 @@
   "xrite_sync.py": "8c26c218704ef012744c4aebdacfa62f4d0f02e35125aeac7a8b08c28a5461c2"
  },
  "full": false,
- "note": "관리자 비밀번호 두 번·틀린 횟수·잠금 시간·Windows Hello, 기계 접근 차단 (⚠ 메뉴·지우기)"
+ "note": "비밀번호 칸 저장·자동 채움·복사 붙여넣기 막기, 관리자 기능은 들어갈 때마다 묻기"
 }
