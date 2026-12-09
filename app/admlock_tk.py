@@ -159,6 +159,7 @@ class AdmLock:
         tv = tk.StringVar(value=opts[4][0])   # 지침 49: 처음부터 [하지 않음]
         ttk.Combobox(tf, textvariable=tv, values=[o[0] for o in opts], state='readonly', width=24, font=self.font).pack(side=tk.LEFT, padx=6)
         msg = tk.Label(f, text='', font=(self.font[0], 12, 'bold'), fg='#c0392b', wraplength=380, justify='left'); msg.pack(anchor='w', pady=6)
+        tk.Button(f, text='👆 지문 추가', font=self.font, command=lambda: (self.add_finger(w), msg.config(text='지문을 등록한 뒤 비밀번호를 두 번 넣어 들어오면 바로 지문으로 열기가 켜집니다'))).pack(anchor='w', pady=(0, 6))
         bf = tk.Frame(f); bf.pack(fill=tk.X)
         go = tk.Button(bf, text='🔓 들어가기', font=(self.font[0], 13, 'bold'), bg='#2e7d32', fg='white', relief=tk.FLAT, padx=12, pady=6)
         go.pack(side=tk.LEFT, expand=True, fill=tk.X)
@@ -174,7 +175,9 @@ class AdmLock:
 
         def done():
             self.d['fail'] = {}; self.unlocked = True; keep(); self._save(); res['ok'] = True; w.destroy()
-            if not self.bio_on() and self.d.get('bioAsked') != c['h']:
+            if not self.bio_on() and self.d.pop('wantBio', None):
+                self._save(); parent.after(400, lambda: self.bio_enroll(parent))
+            elif not self.bio_on() and self.d.get('bioAsked') != c['h']:
                 self.d['bioAsked'] = c['h']; self._save()
                 parent.after(400, lambda: self._offer_bio(parent))
 
@@ -235,6 +238,19 @@ class AdmLock:
         if messagebox.askyesno('👆 지문으로 열기', '다음부터 이 PC에서는 비밀번호 두 번 대신 Windows Hello(지문·얼굴·PIN)로 관리자 기능을 열까요?\n나중에 [🔐 관리자 비밀번호]에서 켜고 끌 수 있습니다.', parent=parent):
             self.bio_enroll(parent)
 
+    def add_finger(self, parent=None):
+        """2026-12-10 [👆 지문 추가]: Windows 지문 등록 화면을 바로 열고, 다음에 비밀번호로 들어오면 곧바로 Windows Hello 켜기"""
+        self.d['wantBio'] = 1; self._save()
+        ok = False
+        if os.name == 'nt':
+            for u in ('ms-settings:signinoptions-launchfingerprintenrollment', 'ms-settings:signinoptions'):
+                try:
+                    os.startfile(u); ok = True; break
+                except Exception:
+                    pass
+        messagebox.showinfo('👆 지문 추가', 'Windows 지문 등록 화면을 열었습니다. 손가락을 더 등록한 뒤 돌아와 비밀번호로 한 번 들어오면 바로 Windows Hello(지문)로 열기가 켜집니다.' if ok else
+                            'Windows 설정 > 계정 > 로그인 옵션 > 지문 인식(Windows Hello)에서 [다른 손가락 추가]를 눌러 주세요.', parent=parent)
+
     def bio_enroll(self, parent):
         if _hello('can') != 'Available':
             messagebox.showinfo('지문으로 열기', '이 PC에서는 Windows Hello를 쓸 수 없습니다. 윈도우 설정 > 계정 > 로그인 옵션에서 먼저 켜 주세요.', parent=parent)
@@ -294,6 +310,7 @@ class AdmLock:
             else:
                 tk.Button(bf0, text='👆 지문으로 열기 켜기', font=self.font, bg='#2b5fa8', fg='white',
                           command=lambda: (self.bio_enroll(w), w.destroy())).pack(anchor='w')
+            tk.Button(bf0, text='👆 지문 추가 (손가락 더 등록)', font=self.font, command=lambda: self.add_finger(w)).pack(anchor='w', pady=(4, 0))
             if self.trusted():
                 tk.Button(f, text='이 PC 기억 지우기 (다음부터 다시 묻기)', font=self.font,
                           command=lambda: (self.d.pop('trust', None), setattr(self, 'unlocked', False), self._save(), w.destroy())).pack(anchor='w', pady=4)

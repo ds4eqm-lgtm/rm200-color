@@ -1,7 +1,7 @@
 {
- "ver": "0.78",
+ "ver": "0.79",
  "files": {
-  "admlock_tk.py": "d358a29bffdffe5971aab4925bb897f61f3bc9abdb3cc3834b8841c9e565a758",
+  "admlock_tk.py": "2d82a5f9ae869a79f817e148a58891c4f3d8fee21ab52c11ad7501aac03885bd",
   "make_shortcut.py": "f8bfe70f0ebaedc0a7c784fafc580a42ec0d826f45f339a5b589e4b0a3439223",
   "materials.json": "9c74d1bc0a57426ebc7a72194da2b6410871ba052d038e187a596fe41771b86f",
   "pantone_fandecks.json": "4e7059ebef090795cfd2b323d264d95d1dc20501604776493657ee27bb2d5e0a",
@@ -15,5 +15,5 @@
   "xrite_sync.py": "8c26c218704ef012744c4aebdacfa62f4d0f02e35125aeac7a8b08c28a5461c2"
  },
  "full": false,
- "note": "비밀번호 칸 저장·자동 채움·복사 붙여넣기 막기, 관리자 기능은 들어갈 때마다 묻기"
+ "note": "관리자 확인 창·설정 창에 [👆 지문 추가]"
 }
