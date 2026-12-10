@@ -1,11 +1,12 @@
 {
- "ver": "0.79",
+ "ver": "0.80",
  "files": {
   "admlock_tk.py": "2d82a5f9ae869a79f817e148a58891c4f3d8fee21ab52c11ad7501aac03885bd",
+  "hist_py.py": "4c67c2fceb218ed0e634e7d226fffc78dad09f9e672341b969e1f8d5ca72043c",
   "make_shortcut.py": "f8bfe70f0ebaedc0a7c784fafc580a42ec0d826f45f339a5b589e4b0a3439223",
   "materials.json": "9c74d1bc0a57426ebc7a72194da2b6410871ba052d038e187a596fe41771b86f",
   "pantone_fandecks.json": "4e7059ebef090795cfd2b323d264d95d1dc20501604776493657ee27bb2d5e0a",
-  "rm200_color.py": "b90c54a65911cebcb067edcc6abd4338b3adcfe49f6358e548b827d94915816b",
+  "rm200_color.py": "dbf49593166d06da788d14662f49f26773d947c633145dd1d1d13025d9311e6e",
   "rm200_safe.py": "933a48f4ae7d2f243f80046fcf59f89f021338b50bdc0f7e420f30ea9475d429",
   "rm200_sync.py": "4754f6cf96f53b0b015ea72609fabaeacd647833423d2103e18115c2d96a5f47",
   "rm200_update.py": "5e3aa58ff8734b944eefa37268c67c28eb64d87add1d1eb1fb44e2022f6c86d1",
@@ -15,5 +16,5 @@
   "xrite_sync.py": "8c26c218704ef012744c4aebdacfa62f4d0f02e35125aeac7a8b08c28a5461c2"
  },
  "full": false,
- "note": "관리자 확인 창·설정 창에 [👆 지문 추가]"
+ "note": "고친 이력 남기기 · [↶ 직전 취소] · [📜 고친 이력]에서 되돌리기"
 }

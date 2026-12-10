@@ -854,6 +854,10 @@ class AdvisorApp(tk.Tk):
                     keep = "(보관 실패)"
                 self.palettes = {}
                 self._pal_load_error = f"팔레트 파일을 읽지 못했습니다: {e}\n원래 파일은 {keep} 로 보관했습니다."
+        try:
+            self._hist_last = getattr(self, '_hist_last', {}); self._hist_last['pal'] = self._hist_map('pal')
+        except Exception:
+            pass
 
     def _save_palettes(self):
         try:
@@ -876,6 +880,7 @@ class AdvisorApp(tk.Tk):
                 except Exception:
                     pass
             os.replace(tmp, PALETTES_FILE)
+            self._hist_note('pal')
             self._cloud_kick()
         except Exception as e:
             messagebox.showerror("내 팔레트", f"팔레트를 저장하지 못했습니다:\n{e}")
@@ -898,6 +903,122 @@ class AdvisorApp(tk.Tk):
     # ---- Ver 0.11: 큰 글씨 메뉴 줄(파일·기계·도구·도움말). 고른 메뉴는 파란 바탕 ----
     MENU_FONT = ('맑은 고딕', 12, 'bold')
     ITEM_FONT = ('맑은 고딕', 12)
+
+    # Ver 0.80 (지침 50): 고친 이력 — 이색 관리·내 팔레트를 넣고·고치고·지울 때마다 누가·언제(초까지)·전→후.
+    #  공용 저장소 rm200/hist 에 모바일 폰 앱과 함께 남김. [↶ 직전 취소], [↶ 이 고침 전으로 되돌리기], [↷ 다시 하기].
+    HIST_NAMES = {'records': '시료', 'master': '원본 색', 'ok': '합격 기준', 'warn': '불합격 시작', 'ref': '원본 시료',
+                  'lot': '이름', 'lab': 'Lab 값', 'date': '날짜', 'no': '번호', 'memo': '메모', 'dE': 'ΔE'}
+
+    @property
+    def _hist(self):
+        h = getattr(self, '_hist_obj', None)
+        if h is None:
+            import hist_py
+            base = os.environ.get('LOCALAPPDATA') or os.path.expanduser('~')
+            os.makedirs(os.path.join(base, 'RM200Color'), exist_ok=True)
+            remote = None
+            if getattr(self, '_cloud_on', False):
+                remote = (lambda: cloud.get_doc('hist'), lambda d, u: cloud.put_doc('hist', d, u, cloud.pc_name()))
+            h = self._hist_obj = hist_py.HistLog(os.path.join(base, 'RM200Color', 'hist.json'),
+                                                 who=lambda: 'PC ' + cloud.pc_name(), remote=remote, dev='PC')
+        return h
+
+    def _hist_map(self, kind):
+        if kind == 'cm':
+            cm = getattr(self, 'cm', None)
+            return cloud.cm_to_map(cm) if cm is not None else None
+        return cloud.pal_to_map(getattr(self, 'palettes', {}) or {})
+
+    def _hist_note(self, kind):
+        """저장한 뒤: 바로 전 모습과 견줘 바뀐 것만 이력에. 다른 기기에서 받아 온 것은 기준만 옮김."""
+        try:
+            now = self._hist_map(kind)
+            if now is None:
+                return
+            last = getattr(self, '_hist_last', {})
+            self._hist_last = last
+            if kind not in last or getattr(self, '_cloud_applying', False):
+                last[kind] = now
+                return
+            what, extra = getattr(self, '_hist_pending', ('', None)) or ('', None)
+            self._hist_pending = None
+            e = self._hist.record(kind, last[kind], now, what, depth=3 if kind == 'cm' else 2, extra=extra,
+                                  ignore=('dE', 'dL', 'da', 'db'))
+            last[kind] = now
+            if e and not what:
+                ln = __import__('hist_py').detail_lines(e, self.HIST_NAMES)
+                e['w'] = ('이색 관리 ' if kind == 'cm' else '내 팔레트 ') + (ln[0] if len(ln) == 1 else '%d곳 고침' % len(ln))
+                self._hist._save_local()
+        except Exception:
+            pass
+
+    def _hist_base(self):
+        try:
+            self._hist_last = {k: self._hist_map(k) for k in ('cm', 'pal') if self._hist_map(k) is not None}
+        except Exception:
+            pass
+
+    def _hist_apply(self, entries, label):
+        """entries 를 거꾸로 되돌려 저장(그 자체도 이력에 '되돌림'으로 남음)."""
+        import hist_py
+        by = {}
+        for e in entries:
+            by.setdefault(e.get('k', 'cm'), []).append(e)
+        if not hasattr(self, '_hist_last'):
+            self._hist_base()
+        for kind, L in by.items():
+            m = self._hist_map(kind)
+            if m is None:
+                continue
+            m = hist_py.HistLog.apply_reverse(m, L)
+            self._hist_pending = (label, {'u': [e['id'] for e in L]})
+            if kind == 'cm':
+                self.cm = cloud.map_to_cm(m)
+                self._cm_norm()
+                self._cm_save()
+                try:
+                    self._cm_refresh()
+                except Exception:
+                    pass
+            else:
+                cur = self._current_palette_name() if hasattr(self, '_current_palette_name') else None
+                self.palettes = cloud.map_to_pal(m)
+                self._save_palettes()
+                try:
+                    self._refresh_palette_list()
+                    if cur in self.palettes:
+                        self.palettes_tab_selector_var.set(cur)
+                    self._refresh_palette_entries()
+                except Exception:
+                    pass
+            self._hist_pending = None
+        try:
+            self._set_status(label)
+        except Exception:
+            pass
+
+    def _hist_undo_last(self):
+        if not hasattr(self, '_hist_last'):
+            self._hist_base()
+        threading.Thread(target=lambda: (self._hist.pull(), self.after(0, self._hist_undo_last2)), daemon=True).start()
+
+    def _hist_undo_last2(self):
+        import hist_py
+        e = self._hist.last_action()
+        if not e:
+            messagebox.showinfo("직전 취소", "취소할 고침이 없습니다.", parent=self)
+            return
+        if not messagebox.askyesno("직전 취소", "직전에 고친 것을 취소할까요?\n\n%s · %s\n「%s」\n\n취소한 것도 이력에 남고 [📜 고친 이력]에서 [↷ 다시 하기]로 되돌릴 수 있습니다."
+                                   % (hist_py.when(e['t']), e.get('who', ''), e.get('w', '')), parent=self):
+            return
+        self._hist_apply([e], '↶ 직전 취소: ' + e.get('w', ''))
+
+    def _hist_open(self):
+        import hist_py
+        if not hasattr(self, '_hist_last'):
+            self._hist_base()
+        hist_py.open_window(self, self._hist, 'RM200 측색계 고친 이력 (이색 관리·내 팔레트, 모바일 폰 앱 포함)',
+                            lambda L, label: self._hist_apply(L, label), names=self.HIST_NAMES)
 
     # Ver 0.77 (지침 43·44): 관리자 비밀번호 두 번(또는 Windows Hello) — ⚠ 메뉴·지우기 기능 앞에서 묻기
     @property
@@ -929,6 +1050,8 @@ class AdvisorApp(tk.Tk):
                       ("⚠ USB 드라이버 바꾸기 (새 PC에서 한 번)", self._admw("USB 드라이버 바꾸기", lambda: self._driver_offer(force=True))),
                       ("⚠ 잘못 바뀐 USB 장치 되돌리기 (마우스·블루투스 등)", self._admw("USB 장치 되돌리기", lambda: self._wrong_check(quiet=False))), None,
                       ("기계 정보", lambda: self._tab_go('기계 정보'))]),
+            ("고친 이력", [("↶ 직전 취소 (바로 전에 고친 것 하나)", lambda: self._hist_undo_last()),
+                          ("📜 고친 이력 보기·되돌리기 (누가·언제·전→후)", lambda: self._hist_open())]),
             ("도구", [("기계 화면 사진 저장...", self._menu_screenshot),
                       ("온도 읽기", self._menu_temperature),
                       ("실시간 화면", lambda: self._tab_go('실시간 화면')),
@@ -4916,6 +5039,10 @@ class AdvisorApp(tk.Tk):
                     pass
                 self.cm = {'items': []}
         self._cm_norm()
+        try:
+            self._hist_last = getattr(self, '_hist_last', {}); self._hist_last['cm'] = self._hist_map('cm')
+        except Exception:
+            pass
 
     def _cm_norm(self):
         """Ver 0.58: 묶음·시료 모양 다듬기 — 시료 번호(잰 차례), 키, 예전 기준값은 그대로 둠."""
@@ -4944,6 +5071,7 @@ class AdvisorApp(tk.Tk):
                 except Exception:
                     pass
             os.replace(tmp, path)
+            self._hist_note('cm')
             self._cloud_kick()
         except Exception as e:
             messagebox.showerror("이색 관리", f"저장하지 못했습니다: {e}")
