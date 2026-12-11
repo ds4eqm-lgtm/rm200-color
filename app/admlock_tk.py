@@ -74,6 +74,39 @@ class AdmLock:
     def hash(pw, s):
         return base64.b64encode(hashlib.pbkdf2_hmac('sha256', pw.encode('utf-8'), base64.b64decode(s), 150000, 32)).decode()
 
+    # 2026-12-11 넓은 글자(전각, 한글 입력기 Shift+Space) ｅｑｍ９ → eqm9, 한글 자판 상태로 친 ㅁㅠㅊ → abc
+    # 예전에 넓은 글자로 정한 비밀번호도 match() 가 맞춰 봐서 열림
+    _HK = {'ㄱ':'r','ㄲ':'R','ㄴ':'s','ㄷ':'e','ㄸ':'E','ㄹ':'f','ㅁ':'a','ㅂ':'q','ㅃ':'Q','ㅅ':'t','ㅆ':'T','ㅇ':'d','ㅈ':'w','ㅉ':'W','ㅊ':'c','ㅋ':'z','ㅌ':'x','ㅍ':'v','ㅎ':'g','ㅏ':'k','ㅐ':'o','ㅑ':'i','ㅒ':'O','ㅓ':'j','ㅔ':'p','ㅕ':'u','ㅖ':'P','ㅗ':'h','ㅛ':'y','ㅜ':'n','ㅠ':'b','ㅡ':'m','ㅣ':'l','ㅘ':'hk','ㅙ':'ho','ㅚ':'hl','ㅝ':'nj','ㅞ':'np','ㅟ':'nl','ㅢ':'ml','ㄳ':'rt','ㄵ':'sw','ㄶ':'sg','ㄺ':'fr','ㄻ':'fa','ㄼ':'fq','ㄽ':'ft','ㄾ':'fx','ㄿ':'fv','ㅀ':'fg','ㅄ':'qt'}
+    _HC = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'; _HV = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'
+    _HT = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ']
+
+    @staticmethod
+    def half(v):
+        return ''.join(chr(ord(ch) - 0xFEE0) if 0xFF01 <= ord(ch) <= 0xFF5E else (' ' if ch == '\u3000' else ch) for ch in (v or ''))
+
+    @staticmethod
+    def full(v):
+        return ''.join(chr(ord(ch) + 0xFEE0) if 0x21 <= ord(ch) <= 0x7E else ch for ch in (v or ''))
+
+    @classmethod
+    def norm(cls, v):
+        out = []
+        for ch in cls.half(v):
+            c = ord(ch)
+            if 0xAC00 <= c <= 0xD7A3:
+                i = c - 0xAC00
+                out.append(cls._HK.get(cls._HC[i // 588], '') + cls._HK.get(cls._HV[i % 588 // 28], '') + cls._HK.get(cls._HT[i % 28], ''))
+            else:
+                out.append(cls._HK.get(ch, ch))
+        return ''.join(out)
+
+    def match(self, pw, c):
+        n = self.norm(pw); L = []
+        for v in (n, pw, self.half(pw), self.full(n)):
+            if v and v not in L:
+                L.append(v)
+        return any(self.hash(v, c['s']) == c['h'] for v in L)
+
     # ---- 기억·잠김 ----
     def trusted(self):
         c, t = self.cfg(), self.d.get('trust')
@@ -134,6 +167,7 @@ class AdmLock:
     def _ask(self, parent, what, full):
         c = self.cfg(); res = {'ok': False}
         w = tk.Toplevel(parent); w.title('🔐 관리자 확인'); w.resizable(False, False)
+        w._alk_lock = True  # 2026-12-11 잠금 창 표시: 프로그램의 '하던 일' 검사에서 빼서 잠금 화면에서도 자동 업데이트
         try:
             w.transient(parent); w.grab_set(); w.attributes('-topmost', True)
         except Exception:
@@ -202,10 +236,10 @@ class AdmLock:
                 return
             if self.rate('pw') > 0:
                 return
-            a, b = p1.get(), p2.get()
+            ra = p1.get(); a, b = self.norm(ra), self.norm(p2.get())
             if not a or not b:
                 msg.config(text='두 칸 모두 넣어 주세요'); return
-            if a == b and self.hash(a, c['s']) == c['h']:
+            if a == b and self.match(ra, c):
                 done(); return
             fl = self.d.setdefault('fail', {}); fl['n'] = fl.get('n', 0) + 1
             p1.delete(0, tk.END); p2.delete(0, tk.END)
@@ -316,7 +350,7 @@ class AdmLock:
                           command=lambda: (self.d.pop('trust', None), setattr(self, 'unlocked', False), self._save(), w.destroy())).pack(anchor='w', pady=4)
 
         def save():
-            a, b = n1.get(), n2.get()
+            a, b = self.norm(n1.get()), self.norm(n2.get())
             if not c and len(a) < 4:
                 messagebox.showwarning('관리자 비밀번호', '새 비밀번호를 4자 이상 넣어 주세요', parent=w); return
             if a and len(a) < 4:

@@ -321,7 +321,8 @@ footer{max-width:640px;margin:0 auto;padding:0 16px 28px}
    ADMLOCK.hit()                      → 저장·올리기 같은 요청마다 부름. 기계 접근이면 false (그리고 막힘 화면)
    ADMLOCK.rate(key,perSec,perMin)    → 막힌 남은 ms (0이면 통과)
    ADMLOCK.W                          → '⚠' 표시 글자 */
-/* 2026-12-10 지침 49 + 비밀번호 칸 보호:
+/* 2026-12-11 넓은 글자(전각)·한글 자판 글자 → 보통 글자 (A.norm), 예전 비밀번호는 A.match 로 그대로 열림
+   2026-12-10 지침 49 + 비밀번호 칸 보호:
    - 비밀번호 칸은 브라우저가 비밀번호 칸으로 알아보지 못하게 type=text + 글자 가리기(-webkit-text-security, 안 되는 브라우저는 직접 ●로 가림)
      → 크롬·엣지·웨일·삼성 인터넷·파이어폭스·사파리 모두 "비밀번호 저장" 창이 뜨지 않음
    - 저절로 채워지면(자동 완성) 바로 지우고 "직접 쳐 주세요"
@@ -337,6 +338,7 @@ const css='.alk-bg{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0
 '.alk-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.alk-b{font-size:17px;padding:10px 14px;border:0;border-radius:9px;background:#2e7d32;color:#fff;cursor:pointer;flex:1}'+
 '.alk-b.g{background:#777}.alk-b.b{background:#2b5fa8}.alk-b:disabled{opacity:.5}.alk-top{display:flex;justify-content:flex-end;margin:-6px -6px 4px 0}.alk-x{font-size:15px;padding:6px 12px;border:0;border-radius:8px;background:#777;color:#fff;cursor:pointer}'+
 '.alk-pw{-webkit-text-security:disc;text-security:disc;font-family:monospace;letter-spacing:2px}.alk-pw.see{-webkit-text-security:none;text-security:none}@keyframes alkAF{from{}to{}}.alk-pw:-webkit-autofill,.alk-pw:autofill{animation-name:alkAF;animation-duration:1ms}'+
+/* 2026-12-11 잠금 화면 위에도 새 판 받기·설치 % 띠가 보이게 (잠금 화면에서도 자동 업데이트) */'body:has(.alk-bg) #upd,body:has(.alk-bg) #updBar,body:has(.alk-bg) #updBox{position:fixed!important;top:0;left:0;right:0;z-index:2147483600!important}'+'body:has(.alk-bg) #toast{z-index:2147483601!important}'+
 '.alk-warn{background:#fff3cd;border-radius:8px;padding:8px;font-size:14px;line-height:1.6;margin:6px 0}';
 function st(){if(document.getElementById('alk-css'))return;const s=document.createElement('style');s.id='alk-css';s.textContent=css;document.head.appendChild(s)}
 function K(k){return 'alk_'+A.o.ns+'_'+k}
@@ -351,6 +353,16 @@ const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
 A.hash=async(pw,s)=>{const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
   return b64(await crypto.subtle.deriveBits({name:'PBKDF2',salt:ub(s),iterations:150000,hash:'SHA-256'},k,256))};
+/* 2026-12-11 넓은 글자(전각, 한글 입력기 Shift+Space)로 친 비밀번호 ｅｑｍ９ → eqm9, 한글 자판 상태로 친 ㅁㅠㅊ → abc 로 바꿔 받음
+   (띄엄띄엄 보이고 맞는 비밀번호가 틀렸다고 나오던 것 고침). 예전에 넓은 글자로 정한 비밀번호도 A.match 가 열어 줌 */
+const HK={'ㄱ':'r','ㄲ':'R','ㄴ':'s','ㄷ':'e','ㄸ':'E','ㄹ':'f','ㅁ':'a','ㅂ':'q','ㅃ':'Q','ㅅ':'t','ㅆ':'T','ㅇ':'d','ㅈ':'w','ㅉ':'W','ㅊ':'c','ㅋ':'z','ㅌ':'x','ㅍ':'v','ㅎ':'g','ㅏ':'k','ㅐ':'o','ㅑ':'i','ㅒ':'O','ㅓ':'j','ㅔ':'p','ㅕ':'u','ㅖ':'P','ㅗ':'h','ㅛ':'y','ㅜ':'n','ㅠ':'b','ㅡ':'m','ㅣ':'l','ㅘ':'hk','ㅙ':'ho','ㅚ':'hl','ㅝ':'nj','ㅞ':'np','ㅟ':'nl','ㅢ':'ml','ㄳ':'rt','ㄵ':'sw','ㄶ':'sg','ㄺ':'fr','ㄻ':'fa','ㄼ':'fq','ㄽ':'ft','ㄾ':'fx','ㄿ':'fv','ㅀ':'fg','ㅄ':'qt'};
+const HC='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ',HV='ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ',HT=['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+A.WIDE=/[！-～　]/;
+A.half=v=>String(v==null?'':v).replace(/[！-～]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/　/g,' ');
+A.full=v=>String(v==null?'':v).replace(/[\x21-\x7E]/g,c=>String.fromCharCode(c.charCodeAt(0)+0xFEE0));
+A.norm=v=>A.half(v).replace(/[가-힣ㄱ-ㅣ]/g,ch=>{const c=ch.charCodeAt(0);if(c>=0xAC00&&c<=0xD7A3){const i=c-0xAC00;return (HK[HC[Math.floor(i/588)]]||'')+(HK[HV[Math.floor(i%588/28)]]||'')+(HK[HT[i%28]]||'')}return HK[ch]||ch});
+A.match=async(x,c)=>{if(!c||!c.s)return false;const n=A.norm(x),L=[];[n,x,A.half(x),A.full(n)].forEach(v=>{if(v&&L.indexOf(v)<0)L.push(v)});
+  for(const v of L){let h='';try{h=await A.hash(v,c.s)}catch(e){}if(h&&h===c.h)return true}return false};
 A.cfg=()=>{try{const c=A.o.get();return c&&c.h&&c.s?c:null}catch(e){return null}};
 A.trustG=()=>lg('trust',null);
 A.trustS=(h,days)=>{if(!days){ls('trust',null);return}ls('trust',{h,until:days<0?0:Date.now()+days*86400000,days})};
@@ -407,7 +419,7 @@ A.bioEnroll=async function(){const c=A.cfg();if(!c){toast('먼저 관리자 비�
 const TS=(()=>{try{return CSS.supports('-webkit-text-security','disc')||CSS.supports('text-security','disc')}catch(e){return false}})();
 function pwIn(id){return '<input id="'+id+'" class="alk-pw" type="text" name="alk'+Math.random().toString(36).slice(2,9)+'" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" aria-label="관리자 확인 칸">'}
 const BUL='\u25CF';
-function pv(el){return el._m?el._v:el.value}
+function pv(el){return el._m?el._v:el.value}  /* 읽은 뒤 A.norm 으로 맞춤 */
 function pc(el){el._v='';el.value=''}
 function pwSee(el,on){if(on){el.classList.add('see');if(el._m){el._m=0;el.value=el._v}}else{el.classList.remove('see');if(!TS){el._v=el.value;el._m=1;el.value=BUL.repeat(el._v.length)}}}
 function secure(el,say){if(!el||el._sec)return;el._sec=1;el._v='';el._k=0;el._m=TS?0:1;
@@ -419,18 +431,23 @@ function secure(el,say){if(!el||el._sec)return;el._sec=1;el._v='';el._k=0;el._m=
     if(t==='insertReplacementText'||(!t&&!el._comp)){e.preventDefault();wipe();return}el._k=Date.now()},true);
   el.addEventListener('animationstart',e=>{if(e.animationName==='alkAF')setTimeout(wipe,0)});
   el.addEventListener('compositionstart',()=>{el._comp=1;el._k=Date.now()});
-  el.addEventListener('compositionend',()=>{el._comp=0;el._k=Date.now();fix()});
+  el.addEventListener('compositionend',()=>{el._comp=0;el._k=Date.now();fix();setTimeout(()=>wide(1),0)});
+  /* 넓은 글자·한글 자판 글자는 칸 안에서 바로 보통 글자로 (masked 칸은 fix가 바꿈) */
+  function wide(hg){if(el._m||el._comp)return;const o=el.value;if(!(A.WIDE.test(o)||(hg&&/[가-힣ㄱ-ㅣ]/.test(o))))return;const p=el.selectionStart==null?o.length:el.selectionStart,n=hg?A.norm(o):A.half(o);el.value=n;try{const q=Math.max(0,p+n.length-o.length);el.setSelectionRange(q,q)}catch(e){}}
   let last=0;
   function fix(){if(!el._m||el._comp)return;const d=el.value;let add='',nb=0;for(const ch of d){if(ch===BUL)nb++;else add+=ch}
     const v=el._v,rm=v.length-nb;let c=el.selectionStart==null?d.length:el.selectionStart;let st=Math.max(0,c-add.length);
-    const nv=v.slice(0,st)+add+v.slice(st+Math.max(0,rm));el._v=nv;el.value=BUL.repeat(nv.length);try{el.setSelectionRange(st+add.length,st+add.length)}catch(e){}}
+    add=A.norm(add);const nv=v.slice(0,st)+add+v.slice(st+Math.max(0,rm));el._v=nv;el.value=BUL.repeat(nv.length);try{el.setSelectionRange(st+add.length,st+add.length)}catch(e){}}
   el.addEventListener('input',e=>{const t=e.inputType;const len=pv(el).length;
     if((t===undefined||t==='insertReplacementText')&&Date.now()-el._k>400&&el.value.length>1){wipe();return}
-    fix();last=pv(el).length});
+    fix();wide();last=pv(el).length});
   /* 처음 2초 동안 손대지 않았는데 글자가 들어오면 자동 채움으로 보고 지움 */
   let n=0;const tm=setInterval(()=>{n++;if(!document.body.contains(el)||n>20){clearInterval(tm);return}if(el.value&&!el._k)wipe()},100)}
 
-function modal(html,full){st();const w=document.createElement('div');w.className='alk-bg'+(full?' full':'');w.innerHTML='<div class="alk-box">'+html+'</div>';document.body.appendChild(w);return w}
+function modal(html,full){st();const w=document.createElement('div');w.className='alk-bg'+(full?' full':'');w.innerHTML='<div class="alk-box">'+html+'</div>';document.body.appendChild(w);lift();return w}
+/* 2026-12-11 잠금 창이 떠 있는 동안 업데이트 띠(#upd·#updBar·#updBox)를 body 바로 아래로 옮겨 잠금 창 위에 보이게, 잠금 창이 닫히면 제자리로 */
+function lift(){['upd','updBar','updBox'].forEach(id=>{const u=document.getElementById(id);if(!u||u.parentElement===document.body||u._alkPh)return;const ph=document.createComment('alk-upd');u.parentNode.insertBefore(ph,u);u._alkPh=ph;document.body.appendChild(u)});
+  if(!A._mo&&root.MutationObserver){A._mo=new MutationObserver(()=>{if(document.querySelector('.alk-bg'))return;['upd','updBar','updBox'].forEach(id=>{const u=document.getElementById(id);if(u&&u._alkPh){if(u._alkPh.parentNode)u._alkPh.parentNode.insertBefore(u,u._alkPh);u._alkPh.remove();u._alkPh=null}})});A._mo.observe(document.body,{childList:true})}}
 function confirmBox(title,body,yes){return new Promise(r=>{const w=modal('<h3>'+title+'</h3><div>'+body+'</div><div class="alk-row"><button class="alk-b b" data-y>'+yes+'</button><button class="alk-b g" data-n>나중에</button></div>');
   w.querySelector('[data-y]').onclick=()=>{w.remove();r(true)};w.querySelector('[data-n]').onclick=()=>{w.remove();r(false)}})}
 
@@ -459,9 +476,9 @@ A.ask=function(what,full){const c=A.cfg();return new Promise(done=>{
   const ok=()=>{A.failS({});ss('unlk',c.h);keep();end(true);offerBio()};
   const bb=q('#alkBio');if(bb){const bio=async()=>{if(A.lockLeft()>0)return;bb.disabled=true;const r=await A.bioAsk(false);bb.disabled=false;if(r.ok){A.failS({});ss('unlk',c.h);keep();end(true);return}if(r.m&&r.m!=='cancel')msg.textContent='지문으로 열지 못했습니다: '+r.m+' (비밀번호로 열어 주세요)'};bb.onclick=bio;setTimeout(bio,300)}
   else setTimeout(()=>{if(!p1.disabled)p1.focus()},60);
-  const tryGo=async()=>{if(A.lockLeft()>0)return;if(A.rate('pw',5,30)>0){tick();return}const a=pv(p1),b=pv(p2);if(!a||!b){msg.textContent='두 칸 모두 넣어 주세요';return}
-    go.disabled=true;go.textContent='확인 중…';let h='';try{h=await A.hash(a,c.s)}catch(e){}go.textContent='🔓 들어가기';go.disabled=false;
-    if(a===b&&h===c.h){ok();return}
+  const tryGo=async()=>{if(A.lockLeft()>0)return;if(A.rate('pw',5,30)>0){tick();return}const a=A.norm(pv(p1)),b=A.norm(pv(p2)),ra=pv(p1);if(!a||!b){msg.textContent='두 칸 모두 넣어 주세요';return}
+    go.disabled=true;go.textContent='확인 중…';const okp=a===b&&await A.match(ra,c);go.textContent='🔓 들어가기';go.disabled=false;
+    if(okp){ok();return}
     const f=A.failG();f.n=(f.n||0)+1;pc(p1);pc(p2);
     if(f.n>=c.n){f.n=0;f.until=Date.now()+c.m*60000;A.failS(f);tick()}
     else{A.failS(f);msg.textContent=(a!==b?'두 칸의 비밀번호가 서로 다릅니다':'비밀번호가 맞지 않습니다')+' ('+f.n+'/'+c.n+'번 틀림, '+c.n+'번 틀리면 '+c.m+'분 동안 막힘)';p1.focus()}};
@@ -494,7 +511,7 @@ A.open=async function(){const c=A.cfg();if(c&&!(await A.need('관리자 비밀�
   if(q('#alkBioOn'))q('#alkBioOn').onclick=async()=>{if(await A.bioEnroll()){w.remove();A.open()}};
   if(q('#alkForget'))q('#alkForget').onclick=()=>{A.trustS(null,0);A.lock();toast('이 기기 기억을 지웠습니다. 다음부터 관리자 기능에 비밀번호를 다시 묻습니다',8000);w.remove()};
   if(q('#alkBioOff'))q('#alkBioOff').onclick=()=>{A.bioS(null);toast('이 기기에서 지문으로 열기를 껐습니다',7000);w.remove();A.open()};
-  q('#alkSave').onclick=async()=>{const p1=pv(q('#alkN1')),p2=pv(q('#alkN2')),N=+q('#alkN').value,M=+q('#alkM').value;
+  q('#alkSave').onclick=async()=>{const p1=A.norm(pv(q('#alkN1'))),p2=A.norm(pv(q('#alkN2'))),N=+q('#alkN').value,M=+q('#alkM').value;
     if(!c&&p1.length<4){toast('새 비밀번호를 4자 이상 넣어 주세요',6000);return}if(p1&&p1.length<4){toast('새 비밀번호는 4자 이상입니다',6000);return}
     if(p1!==p2){toast('새 비밀번호 두 칸이 서로 다릅니다',6000);return}
     const x=Object.assign({},c||{});if(p1){x.s=b64(rnd(16));x.h=await A.hash(p1,x.s)}x.n=N;x.m=M;x.at=new Date().toISOString();if(q('#alkOpen'))x.open=q('#alkOpen').checked;
@@ -695,7 +712,7 @@ root.ADMLOCK=A;
 })();
 
 'use strict';
-const VER = '0.83';
+const VER = '0.85';  // 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
 const VID = 0x0765, PID = 0x6001;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

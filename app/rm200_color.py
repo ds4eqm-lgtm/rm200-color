@@ -1871,6 +1871,9 @@ class AdvisorApp(tk.Tk):
         if self.busy or getattr(self, '_usb_resetting', False):
             return True
         for w in self.winfo_children():
+            # Ver 0.85: 관리자 확인(잠금) 창은 하던 일이 아님 → 잠금 화면이 떠 있어도 저절로 업데이트
+            if getattr(w, '_alk_lock', False):
+                continue
             if isinstance(w, tk.Toplevel) and w.winfo_exists() and w.winfo_viewable():
                 return True
         return False
