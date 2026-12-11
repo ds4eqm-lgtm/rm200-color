@@ -1907,6 +1907,10 @@ class AdvisorApp(tk.Tk):
 
     def _restart_self(self):
         import subprocess
+        try:   # 2026-12-11: 업데이트로 다시 켤 때 프로그램 잠금을 다시 묻지 않게 10분짜리 통행증
+            self._adm.upd_pass()
+        except Exception:
+            pass
         try:
             exe = sys.executable
             if os.name == 'nt' and exe.lower().endswith('python.exe'):

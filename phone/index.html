@@ -550,7 +550,12 @@ A.guard=function(map){A.map=Object.assign(A.map||{},map);st();let g=document.get
     e.stopImmediatePropagation();e.preventDefault();const id=b.id;A.need(A.map[id]).then(ok=>{if(!ok)return;const x=document.getElementById(id)||b;pass=x;x.click()})},true)};
 /* 프로그램 전체 잠금 (설정에서 켰을 때만, 함께 쓰는 프로그램은 쓰지 않음) */
 let gating=false;
-A.gate=async function(){const c=A.cfg();if(gating||A._opened||A.o.shared||!c||!c.open||A.ok())return;gating=true;st();
+/* 2026-12-11 대표님 지시 (모든 프로그램): 프로그램 전체 잠금을 한 번 연 뒤에는 [⟳ 업데이트]를 한 번 누르든 연달아 누르든 다시 묻지 않음 (처음 열 때만 물음).
+   업데이트로 다시 열리기(새로 불러오기·앱 다시 설치) 바로 전에 ADMLOCK.updPass() → 이 기기에 10분짜리 통행증. 10분 안이면 몇 번이고 씀, 비밀번호를 바꾸면 맞지 않아 다시 물음 */
+A.updPass=function(){try{const c=A.cfg();if(!c||!c.open||A.o.shared||gating||!(A._opened||A.ok()))return;localStorage.setItem(K('updpass'),JSON.stringify({t:Date.now(),h:c.h}))}catch(e){}};
+A.updPassOk=function(){try{const c=A.cfg(),P=JSON.parse(localStorage.getItem(K('updpass'))||'null');if(P&&c&&P.h===c.h&&Date.now()>=P.t&&Date.now()-P.t<600000)return true;if(P&&!(Date.now()-P.t<600000))localStorage.removeItem(K('updpass'))}catch(e){}return false};
+
+A.gate=async function(){const c=A.cfg();if(gating||A._opened||A.o.shared||!c||!c.open||A.ok())return;if(A.updPassOk()){A._opened=true;try{sessionStorage.setItem(K('unlk'),c.h)}catch(e){}try{A.o.toast&&A.o.toast('✔ 업데이트로 다시 열려 비밀번호를 다시 묻지 않았습니다',7000)}catch(e){}return}gating=true;st();
   const cv=document.createElement('div');cv.id='alk-cover';cv.className='alk-bg full';document.body.appendChild(cv);
   while(!(await A.ask('프로그램 열기',true))){}A._opened=true;cv.remove();gating=false};   /* 한 번 열면 이 창을 닫을 때까지 (다시 열면 또 물음) */
 A.init=function(o){A.o=Object.assign({name:'프로그램',ns:'app',shared:false},o);const gt=()=>{A.gate();setInterval(A.gate,1500)};if(document.body)setTimeout(gt,0);else document.addEventListener('DOMContentLoaded',gt);if(document.body)A.botCheck();else document.addEventListener('DOMContentLoaded',A.botCheck);return A};
@@ -733,7 +738,7 @@ root.ADMLOCK=A;
 })();
 
 'use strict';
-const VER = '0.86';  // 0.86 모든 칸 넓은 글자(전각)→보통 글자, 한글 입력기 조합 중에는 칸을 고쳐 쓰지 않음 · 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
+const VER = '0.87';  // 0.87 프로그램 잠금을 연 뒤 업데이트를 한 번 또는 연달아 눌러도 비밀번호 다시 묻지 않음 (10분 통행증) · 0.86 모든 칸 넓은 글자(전각)→보통 글자, 한글 입력기 조합 중에는 칸을 고쳐 쓰지 않음 · 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
 const VID = 0x0765, PID = 0x6001;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -2211,7 +2216,7 @@ function checkUpdate(){
     v = v.trim();
     let done = null; try { done = sessionStorage.getItem('rm200_reload'); } catch(e){}
     if (v && v !== VER && done !== v){
-      const go = () => { if (busy) return setTimeout(go, 2000); try { sessionStorage.setItem('rm200_reload', v); } catch(e){} location.reload(); };
+      const go = () => { if (busy) return setTimeout(go, 2000); try { sessionStorage.setItem('rm200_reload', v); } catch(e){} try{window.ADMLOCK&&ADMLOCK.updPass&&ADMLOCK.updPass()}catch(e){} location.reload(); };
       go();
     }
   }).catch(() => {});
@@ -2219,13 +2224,13 @@ function checkUpdate(){
 checkUpdate(); setInterval(checkUpdate, 30 * 60 * 1000);
 // Ver 0.67: 맨 위 [⟳ 업데이트] = 지금 바로 새 판 확인 (앱판은 앱 자체 업데이트, 웹판은 화면 새 판)
 $('updNow').onclick = () => {
-  if (window.RMAPP && RMAPP.updateNow){ toast(APPV && APPV !== VER ? '앱 본체 Ver' + APPV + ' → Ver' + VER + ' 받기 확인 중…' : '새 판 확인 중…'); RMAPP.updateNow(); return; }
+  if (window.RMAPP && RMAPP.updateNow){ toast(APPV && APPV !== VER ? '앱 본체 Ver' + APPV + ' → Ver' + VER + ' 받기 확인 중…' : '새 판 확인 중…'); try{window.ADMLOCK&&ADMLOCK.updPass&&ADMLOCK.updPass()}catch(e){} RMAPP.updateNow(); return; }
   toast('새 판 확인 중…');
   fetch('version.txt?t=' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(v => {
     v = v.trim();
     if (!v){ toast('인터넷에 연결되지 않아 새 판을 확인하지 못했습니다'); return; }
     if (v === VER){ toast('지금 쓰는 Ver' + VER + '이(가) 최신판입니다'); return; }
-    let p = 0; const step = () => { p += 20; toast(p < 100 ? '① 새 판 Ver' + v + ' 받는 중 ' + p + '%' : '① 100% 받음 → ② 설치 중 100% → 다시 켭니다'); if (p < 100) setTimeout(step, 250); else setTimeout(() => { if (busy) return setTimeout(step, 2000); try { sessionStorage.setItem('rm200_reload', v); } catch(e){} location.reload(); }, 700); };
+    let p = 0; const step = () => { p += 20; toast(p < 100 ? '① 새 판 Ver' + v + ' 받는 중 ' + p + '%' : '① 100% 받음 → ② 설치 중 100% → 다시 켭니다'); if (p < 100) setTimeout(step, 250); else setTimeout(() => { if (busy) return setTimeout(step, 2000); try { sessionStorage.setItem('rm200_reload', v); } catch(e){} try{window.ADMLOCK&&ADMLOCK.updPass&&ADMLOCK.updPass()}catch(e){} location.reload(); }, 700); };
     fetch('index.html?t=' + Date.now(), {cache:'reload'}).catch(() => {}).finally(step);
   }).catch(() => toast('인터넷에 연결되지 않아 새 판을 확인하지 못했습니다'));
 };

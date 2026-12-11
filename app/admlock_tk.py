@@ -296,9 +296,34 @@ class AdmLock:
         return True
 
     # ---- 열 때 묻기 ----
+    # ---- 2026-12-11 대표님 지시 (모든 프로그램): 업데이트 통행증 ----
+    # 프로그램 잠금을 한 번 연 뒤에는 업데이트를 한 번 누르든 연달아 누르든 다시 묻지 않음 (처음 켤 때만 물음).
+    # 업데이트로 다시 켜기 바로 전에 upd_pass() → 10분짜리 통행증 (몇 번이고 씀, 비밀번호를 바꾸면 맞지 않아 다시 물음)
+    def upd_pass(self):
+        c = self.cfg()
+        if not c or not c.get('open') or not (self.unlocked or self.ok()):
+            return
+        self.d['updpass'] = {'t': time.time(), 'h': c['h']}
+        self._save()
+
+    def upd_pass_ok(self):
+        c, p = self.cfg(), self.d.get('updpass')
+        if not (c and isinstance(p, dict)):
+            return False
+        age = time.time() - float(p.get('t', 0) or 0)
+        if p.get('h') == c['h'] and 0 <= age < 600:
+            return True
+        if age >= 600 or age < 0:
+            self.d.pop('updpass', None)
+            self._save()
+        return False
+
     def gate(self, parent):
         c = self.cfg()
         if not c or not c.get('open') or self.ok():
+            return True
+        if self.upd_pass_ok():
+            self.unlocked = True
             return True
         r = self._ask(parent, '프로그램 열기', True)
         self.unlocked = self.unlocked or r
