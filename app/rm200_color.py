@@ -7893,6 +7893,53 @@ class AdvisorApp(tk.Tk):
 #  MAIN
 # ==========================================================================
 
+# 0.86 (2026-12-11) 모든 칸 넓은 글자(전각, 한글 입력기 Shift+Space) → 보통 글자. ２０２６ 처럼 띄엄띄엄 들어가던 것.
+# 윈도우 한글 입력기는 글자를 다 만든 뒤에 칸에 넣으므로, 키를 뗄 때·칸을 떠날 때 바꿔도 글자가 두 번 들어가지 않음
+def _wide_half(s):
+    return ''.join(' ' if c == '\u3000' else (chr(ord(c) - 0xFEE0) if 0xFF01 <= ord(c) <= 0xFF5E else c) for c in s)
+
+
+def _wide_has(s):
+    return any(c == '\u3000' or 0xFF01 <= ord(c) <= 0xFF5E for c in s)
+
+
+def install_wide(root):
+    def fix_entry(ev):
+        w = ev.widget
+        try:
+            if str(w.cget('state')) in ('disabled', 'readonly'):
+                return
+            v = w.get()
+            if not _wide_has(v):
+                return
+            pos = w.index('insert')
+            w.delete(0, 'end')
+            w.insert(0, _wide_half(v))
+            w.icursor(pos)
+        except Exception:
+            pass
+
+    def fix_text(ev):
+        w = ev.widget
+        try:
+            if str(w.cget('state')) == 'disabled':
+                return
+            v = w.get('1.0', 'end-1c')
+            if not _wide_has(v):
+                return
+            for i, c in enumerate(v):
+                if c == '\u3000' or 0xFF01 <= ord(c) <= 0xFF5E:
+                    idx = '1.0+%dc' % i
+                    w.delete(idx)
+                    w.insert(idx, _wide_half(c))
+        except Exception:
+            pass
+    for cls in ('Entry', 'TEntry', 'TCombobox', 'Spinbox', 'TSpinbox'):
+        root.bind_class(cls, '<KeyRelease>', fix_entry, add='+')
+        root.bind_class(cls, '<FocusOut>', fix_entry, add='+')
+    root.bind_class('Text', '<FocusOut>', fix_text, add='+')
+
+
 def main():
     ap = argparse.ArgumentParser(description="RM200 측색계")
     ap.add_argument("--icc", default=None)
@@ -7923,6 +7970,10 @@ def main():
             app.iconbitmap(default=ico)
         except Exception:
             pass
+    try:
+        install_wide(app)
+    except Exception:
+        pass
     app.after(300, lambda: None if app._adm.gate(app) else app.destroy())
     app.mainloop()
 

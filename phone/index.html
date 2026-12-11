@@ -1,7 +1,28 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><script>/*WIDEALL*//* 공통: 모든 칸 넓은 글자 → 보통 글자, 글자 두 번 들어감 막기 (대표님 프로젝트, 2026-12-11)
+   ① 한글 입력기의 넓은 글자(전각, Shift+Space) 상태로 치면 날짜·숫자·이름·메모 칸에 ２０２６．１２처럼 띄엄띄엄 들어감 → 보통 글자 2026.12 로 바꿈.
+   ② 한글 입력기·모바일 폰 자판이 글자를 만드는 중(조합 중)에 프로그램이 칸 값을 고쳐 쓰면(금액 쉼표, 전화번호 줄표 등) 같은 글자가 두 번 들어감
+      → 조합 중에는 프로그램에 input 을 넘기지 않고, 조합이 끝나면 넓은 글자를 바꾼 뒤 input 을 한 번 알림.
+   ③ 조합이 아닌 입력은 프로그램보다 먼저(캡처 단계) 바꿈. 칸을 떠날 때(change·blur)도 한 번 더 바꿈.
+   쓰는 법: <head> 맨 앞 <script> 에 넣음 (다른 스크립트보다 먼저). 바꾸지 않을 칸에는 data-keepwide 를 붙임 */
+(function(){if(window.__wideAll)return;window.__wideAll=1;
+var RX=/[！-～　]/,RXG=/[！-～　]/g;
+function half(v){return String(v).replace(RXG,function(c){return c==='　'?' ':String.fromCharCode(c.charCodeAt(0)-0xFEE0)})}
+window.WIDE_HALF=half;
+function ok(e){if(!e||!(e.tagName==='INPUT'||e.tagName==='TEXTAREA'))return false;if(e._m||(e.dataset&&e.dataset.keepwide!=null))return false;var t=(e.type||'').toLowerCase();return e.tagName==='TEXTAREA'||/^(text|search|tel|number|email|url|password|)$/.test(t)}
+function fix(e){var o=e.value;if(!RX.test(o))return false;var p=null;try{p=e.selectionStart}catch(x){}var n=half(o);e.value=n;try{if(p!=null){var q=Math.max(0,p+n.length-o.length);e.setSelectionRange(q,q)}}catch(x){}return true}
+function tell(e){try{e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText'}))}catch(x){try{e.dispatchEvent(new Event('input',{bubbles:true}))}catch(y){}}}
+window.addEventListener('compositionstart',function(ev){var e=ev.target;if(ok(e))e._waC=1},true);
+window.addEventListener('compositionend',function(ev){var e=ev.target;if(!ok(e))return;e._waC=0;
+  setTimeout(function(){if(e._waC)return;fix(e);tell(e)},0)},true);
+window.addEventListener('input',function(ev){var e=ev.target;if(!ok(e)||!ev.isTrusted)return;
+  if(ev.isComposing||e._waC||ev.inputType==='insertCompositionText'){ev.stopImmediatePropagation();return}
+  fix(e)},true);
+window.addEventListener('change',function(ev){var e=ev.target;if(ok(e)&&fix(e))tell(e)},true);
+window.addEventListener('blur',function(ev){var e=ev.target;if(ok(e)&&fix(e))tell(e)},true);
+})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>RM200 측색계 앱</title>
 <meta name="theme-color" content="#1e3a5f">
@@ -712,7 +733,7 @@ root.ADMLOCK=A;
 })();
 
 'use strict';
-const VER = '0.85';  // 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
+const VER = '0.86';  // 0.86 모든 칸 넓은 글자(전각)→보통 글자, 한글 입력기 조합 중에는 칸을 고쳐 쓰지 않음 · 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
 const VID = 0x0765, PID = 0x6001;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
