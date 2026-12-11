@@ -905,7 +905,7 @@ class AdvisorApp(tk.Tk):
     ITEM_FONT = ('맑은 고딕', 12)
 
     # Ver 0.80 (지침 50): 고친 이력 — 이색 관리·내 팔레트를 넣고·고치고·지울 때마다 누가·언제(초까지)·전→후.
-    #  공용 저장소 rm200/hist 에 모바일 폰 앱과 함께 남김. [↶ 직전 취소], [↶ 이 고침 전으로 되돌리기], [↷ 다시 하기].
+    #  공용 저장소 rm200/hist 에 모바일 폰 앱과 함께 남김. [◀ 뒤로 되돌리기]·[앞으로 되돌리기 ▶], [↶ 이 고침 전으로 되돌리기], 알림에 연월일 시분초 (Ver 0.83).
     HIST_NAMES = {'records': '시료', 'master': '원본 색', 'ok': '합격 기준', 'warn': '불합격 시작', 'ref': '원본 시료',
                   'lot': '이름', 'lab': 'Lab 값', 'date': '날짜', 'no': '번호', 'memo': '메모', 'dE': 'ΔE'}
 
@@ -958,7 +958,7 @@ class AdvisorApp(tk.Tk):
         except Exception:
             pass
 
-    def _hist_apply(self, entries, label):
+    def _hist_apply(self, entries, label, more=None):
         """entries 를 거꾸로 되돌려 저장(그 자체도 이력에 '되돌림'으로 남음)."""
         import hist_py
         by = {}
@@ -971,7 +971,9 @@ class AdvisorApp(tk.Tk):
             if m is None:
                 continue
             m = hist_py.HistLog.apply_reverse(m, L)
-            self._hist_pending = (label, {'u': [e['id'] for e in L]})
+            ex = {'u': [e['id'] for e in L]}
+            ex.update(more or {})
+            self._hist_pending = (label, ex)
             if kind == 'cm':
                 self.cm = cloud.map_to_cm(m)
                 self._cm_norm()
@@ -1003,15 +1005,37 @@ class AdvisorApp(tk.Tk):
         threading.Thread(target=lambda: (self._hist.pull(), self.after(0, self._hist_undo_last2)), daemon=True).start()
 
     def _hist_undo_last2(self):
+        # Ver 0.83 (지침 51·52·53): [◀ 뒤로 되돌리기] — 누르기 전에 무엇을·언제(연월일 시분초) 고친 것인지 보여 줌
         import hist_py
-        e = self._hist.last_action()
+        e = self._hist.back_next()
         if not e:
-            messagebox.showinfo("직전 취소", "취소할 고침이 없습니다.", parent=self)
+            messagebox.showinfo("◀ 뒤로 되돌리기", "뒤로 되돌릴 고침이 없습니다.", parent=self)
             return
-        if not messagebox.askyesno("직전 취소", "직전에 고친 것을 취소할까요?\n\n%s · %s\n「%s」\n\n취소한 것도 이력에 남고 [📜 고친 이력]에서 [↷ 다시 하기]로 되돌릴 수 있습니다."
+        if not messagebox.askyesno("◀ 뒤로 되돌리기", "뒤로 되돌릴까요? 아래 고침이 되돌아갑니다.\n\n고친 시각 %s · %s\n「%s」\n\n되돌린 것도 이력에 남고 [앞으로 되돌리기 ▶]로 다시 살릴 수 있습니다."
                                    % (hist_py.when(e['t']), e.get('who', ''), e.get('w', '')), parent=self):
             return
-        self._hist_apply([e], '↶ 직전 취소: ' + e.get('w', ''))
+        self._hist_apply([e], '◀ 뒤로 되돌림: %s (그 기록을 고친 시각 %s)' % (e.get('w', ''), hist_py.when(e['t'])))
+        messagebox.showinfo("◀ 뒤로 되돌리기", "◀ 뒤로 되돌렸습니다: %s\n그 기록을 고친 시각 %s" % (e.get('w', ''), hist_py.when(e['t'])), parent=self)
+
+    def _hist_redo_last(self):
+        if not hasattr(self, '_hist_last'):
+            self._hist_base()
+        threading.Thread(target=lambda: (self._hist.pull(), self.after(0, self._hist_redo_last2)), daemon=True).start()
+
+    def _hist_redo_last2(self):
+        # Ver 0.83: [앞으로 되돌리기 ▶] — 뒤로 되돌린 것을 다시 살림, 처음 고친 시각·뒤로 되돌린 시각 초까지
+        import hist_py
+        f = self._hist.fwd_next()
+        if not f:
+            messagebox.showinfo("앞으로 되돌리기 ▶", "앞으로 되돌릴 것이 없습니다.", parent=self)
+            return
+        o = self._hist.orig_of(f)
+        w = hist_py.orig_w(f.get('w', ''))
+        t0 = hist_py.when(o['t']) if o else '모름'
+        if not messagebox.askyesno("앞으로 되돌리기 ▶", "앞으로 되돌릴까요? 아래 것이 다시 살아납니다.\n\n「%s」\n처음 고친 시각 %s\n뒤로 되돌린 시각 %s" % (w, t0, hist_py.when(f['t'])), parent=self):
+            return
+        self._hist_apply([f], '▶ 앞으로 되돌림: %s (처음 고친 시각 %s, 뒤로 되돌린 시각 %s)' % (w, t0, hist_py.when(f['t'])), {'fw': 1})
+        messagebox.showinfo("앞으로 되돌리기 ▶", "앞으로 되돌렸습니다 ▶ %s\n처음 고친 시각 %s · 뒤로 되돌린 시각 %s" % (w, t0, hist_py.when(f['t'])), parent=self)
 
     def _hist_open(self):
         import hist_py
@@ -1050,7 +1074,8 @@ class AdvisorApp(tk.Tk):
                       ("⚠ USB 드라이버 바꾸기 (새 PC에서 한 번)", self._admw("USB 드라이버 바꾸기", lambda: self._driver_offer(force=True))),
                       ("⚠ 잘못 바뀐 USB 장치 되돌리기 (마우스·블루투스 등)", self._admw("USB 장치 되돌리기", lambda: self._wrong_check(quiet=False))), None,
                       ("기계 정보", lambda: self._tab_go('기계 정보'))]),
-            ("고친 이력", [("↶ 직전 취소 (바로 전에 고친 것 하나)", lambda: self._hist_undo_last()),
+            ("고친 이력", [("◀ 뒤로 되돌리기 (바로 전에 고친 것 하나)", lambda: self._hist_undo_last()),
+                          ("앞으로 되돌리기 ▶ (뒤로 되돌린 것 다시 살리기)", lambda: self._hist_redo_last()),
                           ("📜 고친 이력 보기·되돌리기 (누가·언제·전→후)", lambda: self._hist_open())]),
             ("도구", [("기계 화면 사진 저장...", self._menu_screenshot),
                       ("온도 읽기", self._menu_temperature),

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """공통 고친 이력 (파이썬·tkinter PC 프로그램용) — 대표님 프로젝트 지침 50, 2026-12-10
 hist.js 와 같은 방식: 넣고·고치고·지울 때마다 누가·언제(초까지)·무엇을·바뀌기 전 → 바뀐 뒤,
-[↶ 직전 취소], 줄마다 [↶ 이 고침 전으로 되돌리기](그 뒤 고침까지), 되돌림 [↷ 다시 하기].
+[◀ 뒤로 되돌리기]·[앞으로 되돌리기 ▶] 두 방향, 줄마다 [◀ 이 고침 전으로 뒤로 되돌리기](그 뒤 고침까지), 알림·미리 보기 연월일 시분초.
 
 쓰는 법
   H = HistLog(path, who=lambda: 'PC 이름', remote=(get_fn, put_fn) 또는 None, max_n=1000)
@@ -28,7 +28,7 @@ def when(t):
     """2026-12-10 오후 05시 24분 00초 (t 는 ms)"""
     lt = time.localtime(t / 1000.0)
     h = lt.tm_hour
-    return "%04d-%02d-%02d %s %02d시 %02d분 %02d초" % (
+    return "%04d.%02d.%02d %s %02d시 %02d분 %02d초" % (
         lt.tm_year, lt.tm_mon, lt.tm_mday, "오전" if h < 12 else "오후", (h % 12) or 12, lt.tm_min, lt.tm_sec)
 
 
@@ -207,6 +207,9 @@ class HistLog:
              "k": kind, "w": what or "", "ch": ch}
         if extra:
             e.update(extra)
+        if getattr(self, "next_extra", None):
+            e.update(self.next_extra)
+            self.next_extra = None
         with self.lock:
             self.log.append(e)
             self.log = self.log[-self.max_n:]
@@ -267,6 +270,29 @@ class HistLog:
             return e
         return None
 
+    # 지침 51·52·53 (2026-12-11): [◀ 뒤로 되돌리기] [앞으로 되돌리기 ▶] 두 방향, 연월일 시분초
+    def back_next(self, kinds=None):
+        return self.last_action(kinds)
+
+    def fwd_next(self):
+        """가장 최근에 뒤로 되돌린 줄 (그 뒤 새로 고친 것이 있으면 None)."""
+        U = undone_set(self.log)
+        for e in reversed(self.log):
+            if e["id"] in U or e.get("fw"):
+                continue
+            return e if e.get("u") else None
+        return None
+
+    def orig_of(self, u):
+        L = [x for x in self.log if x["id"] in (u.get("u") or [])]
+        return min(L, key=lambda x: x.get("t", 0)) if L else None
+
+    def peek(self):
+        b, f = self.back_next(), self.fwd_next()
+        o = self.orig_of(f) if f else None
+        return ("「%s」 (고친 시각 %s)" % (b.get("w", ""), when(b["t"])) if b else "",
+                "「%s」 (처음 고친 시각 %s, 뒤로 되돌린 시각 %s)" % (orig_w(f.get("w", "")), when(o["t"]) if o else "모름", when(f["t"])) if f else "")
+
     def since(self, eid, kinds=None):
         """그 줄과 그 뒤 줄 가운데 아직 효과가 남은 것 (서로 되돌린 짝은 뺌)."""
         i = next((j for j, e in enumerate(self.log) if e["id"] == eid), -1)
@@ -291,6 +317,12 @@ class HistLog:
                 if not c["p"]:
                     data = r
         return data
+
+
+def orig_w(w):
+    import re
+    w = re.sub(r"^(↶|◀|↷|▶) ?(직전 취소: |뒤로 되돌림: |다시 하기: |앞으로 되돌림: )?", "", w or "")
+    return re.sub(r" \((그 기록을 고친|처음 고친) 시각 [^)]*\)$", "", w)
 
 
 def detail_lines(e, names=None):
@@ -322,28 +354,43 @@ def open_window(root, H, title, on_undo, names=None, can=None):
     tk.Label(top, text="📜 " + title, font=("맑은 고딕", 14, "bold")).pack(side="left")
     tk.Button(top, text="닫기 ✕", command=w.destroy, bg="#777", fg="white").pack(side="right")
     tk.Label(w, text="넣고·고치고·지운 것이 모두 남습니다. 누가·언제(초까지)·무엇을, 바뀌기 전 → 바뀐 뒤. "
-                     "[↶ 이 고침 전으로 되돌리기]는 그 고침과 그 뒤 고침을 한꺼번에 되돌립니다. 되돌린 것도 남습니다.",
+                     "[◀ 이 고침 전으로 뒤로 되돌리기]는 그 고침과 그 뒤 고침을 한꺼번에 되돌립니다. 되돌린 것도 남습니다.",
              wraplength=820, justify="left", fg="#555").pack(fill="x", padx=8)
     bar = tk.Frame(w)
     bar.pack(fill="x", padx=8, pady=4)
     q = tk.StringVar()
 
+    say = tk.StringVar()
+
     def undo_last():
         e = H.last_action()
         if not e:
-            messagebox.showinfo("직전 취소", "취소할 고침이 없습니다.", parent=w)
+            messagebox.showinfo("◀ 뒤로 되돌리기", "뒤로 되돌릴 고침이 없습니다.", parent=w)
             return
-        if not messagebox.askyesno("직전 취소", "직전에 고친 것을 취소할까요?\n\n%s · %s\n「%s」" % (when(e["t"]), e.get("who", ""), e.get("w", "")), parent=w):
+        if not messagebox.askyesno("◀ 뒤로 되돌리기", "뒤로 되돌릴까요? 아래 고침이 되돌아갑니다.\n\n고친 시각 %s · %s\n「%s」" % (when(e["t"]), e.get("who", ""), e.get("w", "")), parent=w):
             return
-        on_undo([e], "↶ 직전 취소: " + e.get("w", ""))
+        on_undo([e], "◀ 뒤로 되돌림: %s (그 기록을 고친 시각 %s)" % (e.get("w", ""), when(e["t"])))
+        say.set("◀ 뒤로 되돌렸습니다: %s · 그 기록을 고친 시각 %s" % (e.get("w", ""), when(e["t"])))
         draw()
 
-    tk.Button(bar, text="↶ 직전 취소", command=undo_last, bg="#b3541e", fg="white").pack(side="left")
+    def fwd_last():
+        f = H.fwd_next()
+        if f:
+            redo(f)
+        else:
+            messagebox.showinfo("앞으로 되돌리기 ▶", "앞으로 되돌릴 것이 없습니다.", parent=w)
+
+    tk.Button(bar, text="◀ 뒤로 되돌리기", command=undo_last, bg="#b3541e", fg="white").pack(side="left")
+    bF = tk.Button(bar, text="앞으로 되돌리기 ▶", command=fwd_last, bg="#2e7d32", fg="white")
+    bF.pack(side="left", padx=4)
     tk.Label(bar, text="  찾기").pack(side="left")
     ent = tk.Entry(bar, textvariable=q, width=40)
     ent.pack(side="left", fill="x", expand=True)
     cnt = tk.Label(bar, text="", fg="#666")
     cnt.pack(side="left", padx=6)
+    pk = tk.Label(w, text="", fg="#333", anchor="w", justify="left", wraplength=820)
+    pk.pack(fill="x", padx=8)
+    tk.Label(w, textvariable=say, fg="#b3541e", anchor="w", justify="left", wraplength=820, font=("맑은 고딕", 10, "bold")).pack(fill="x", padx=8)
     outer = tk.Frame(w)
     outer.pack(fill="both", expand=True, padx=8)
     cv = tk.Canvas(outer, highlightthickness=0)
@@ -363,16 +410,26 @@ def open_window(root, H, title, on_undo, names=None, can=None):
     def to_point(e):
         L = H.since(e["id"])
         L = [x for x in L if not x.get("u")] + [x for x in L if x.get("u")]
-        if not messagebox.askyesno("이 고침 전으로 되돌리기", "%s · %s\n「%s」\n\n이 고침 전 모습으로 되돌립니다.\n그 뒤에 고친 %d가지가 함께 되돌아갑니다.\n되돌린 것도 이력에 남습니다."
-                                   % (when(e["t"]), e.get("who", ""), e.get("w", ""), len(H.since(e["id"]))), parent=w):
+        S = sorted(H.since(e["id"]), key=lambda x: x.get("t", 0), reverse=True)
+        lst = "\n".join("· %s  「%s」" % (when(x["t"]), x.get("w", "")) for x in S[:25]) + ("\n… 그 밖에 %d가지" % (len(S) - 25) if len(S) > 25 else "")
+        if not messagebox.askyesno("◀ 이 고침 전으로 뒤로 되돌리기", "아래 고침이 뒤로 되돌아갑니다 (최근 것부터):\n%s\n\n되돌린 것도 이력에 초까지 남고 [앞으로 되돌리기 ▶]로 다시 살릴 수 있습니다." % lst, parent=w):
             return
-        on_undo(H.since(e["id"]), "↶ 되돌림 (%d가지): %s 「%s」 전으로" % (len(H.since(e["id"])), when(e["t"]), e.get("w", "")))
+        on_undo(H.since(e["id"]), "◀ 뒤로 되돌림 (%d가지): %s 「%s」 전으로" % (len(S), when(e["t"]), e.get("w", "")))
+        say.set("◀ 뒤로 되돌렸습니다 (%d가지): %s 「%s」 전으로" % (len(S), when(e["t"]), e.get("w", "")))
         draw()
 
     def redo(e):
-        if not messagebox.askyesno("다시 하기", "이 되돌림을 취소하고 다시 바뀐 모습으로 돌릴까요?", parent=w):
+        o = H.orig_of(e)
+        t0 = when(o["t"]) if o else "모름"
+        if not messagebox.askyesno("앞으로 되돌리기 ▶", "앞으로 되돌릴까요? 아래 것이 다시 살아납니다.\n\n「%s」\n처음 고친 시각 %s\n뒤로 되돌린 시각 %s" % (orig_w(e.get("w", "")), t0, when(e["t"])), parent=w):
             return
-        on_undo([e], "↷ 다시 하기: " + e.get("w", "").lstrip("↶ "))
+        H.next_extra = {"fw": 1}
+        try:
+            on_undo([e], "▶ 앞으로 되돌림: %s (처음 고친 시각 %s, 뒤로 되돌린 시각 %s)" % (orig_w(e.get("w", "")), t0, when(e["t"])), True)
+        except TypeError:
+            on_undo([e], "▶ 앞으로 되돌림: %s (처음 고친 시각 %s, 뒤로 되돌린 시각 %s)" % (orig_w(e.get("w", "")), t0, when(e["t"])))
+        H.next_extra = None
+        say.set("앞으로 되돌렸습니다 ▶ %s · 처음 고친 시각 %s · 뒤로 되돌린 시각 %s" % (orig_w(e.get("w", "")), t0, when(e["t"])))
         draw()
 
     def draw(*_):
@@ -392,7 +449,7 @@ def open_window(root, H, title, on_undo, names=None, can=None):
             fr = tk.Frame(inner, bd=1, relief="groove")
             fr.pack(fill="x", pady=2, ipadx=4, ipady=2)
             kinds = set(kind_of(c) for c in e.get("ch", []))
-            tag = "되돌림" if e.get("u") else KIND.get(kinds.pop(), "고침") if len(kinds) == 1 else "고침"
+            tag = "앞으로" if e.get("fw") else "뒤로" if e.get("u") else KIND.get(kinds.pop(), "고침") if len(kinds) == 1 else "고침"
             fg = "#999" if off else "#222"
             tk.Label(fr, text="[%s] %s%s" % (tag, e.get("w", "") or (lines[0] if lines else ""), "  (되돌려짐)" if off else ""),
                      font=("맑은 고딕", 11, "bold"), fg=fg, anchor="w", justify="left", wraplength=780).pack(fill="x")
@@ -403,12 +460,15 @@ def open_window(root, H, title, on_undo, names=None, can=None):
             bf.pack(fill="x")
             ok = can(e) if can else True
             if not off and ok and not e.get("u"):
-                tk.Button(bf, text="↶ 이 고침 전으로 되돌리기", bg="#b3541e", fg="white", command=lambda e=e: to_point(e)).pack(side="left")
-            if not off and ok and e.get("u"):
-                tk.Button(bf, text="↷ 다시 하기", bg="#2e7d32", fg="white", command=lambda e=e: redo(e)).pack(side="left")
+                tk.Button(bf, text="◀ 이 고침 전으로 뒤로 되돌리기", bg="#b3541e", fg="white", command=lambda e=e: to_point(e)).pack(side="left")
+            if not off and ok and e.get("u") and not e.get("fw"):
+                tk.Button(bf, text="이것 앞으로 되돌리기 ▶", bg="#2e7d32", fg="white", command=lambda e=e: redo(e)).pack(side="left")
             if shown % 6 == 0:
                 tk.Button(inner, text="닫기 ✕", command=w.destroy, bg="#777", fg="white").pack(anchor="e")
         cnt.config(text="모두 %d건" % len(rows))
+        pb, pf = H.peek()
+        pk.config(text="◀ 뒤로 되돌리기를 누르면: %s\n앞으로 되돌리기 ▶를 누르면: %s" % (pb + " → 이것이 되돌아갑니다" if pb else "되돌릴 것 없음", pf + " → 이것이 다시 살아납니다" if pf else "앞으로 돌릴 것 없음"))
+        bF.config(state="normal" if pf else "disabled")
 
     q.trace_add("write", draw)
     draw()
