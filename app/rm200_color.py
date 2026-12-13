@@ -670,6 +670,60 @@ TIP5_TEXT = [  # (단추 글자 시작, 설명)
 ]
 
 
+
+# ---- Ver 0.88 공통 업데이트 깜빡임 (공통_업데이트깜빡임/updblink_tk.py 그대로) ----
+class UpdBlink:
+    RED, YEL, WHITE, DARK = '#e53935', '#ffd54a', '#ffffff', '#17211c'
+
+    def __init__(self, root, btn, base_text="⟳ 업데이트", bg=None, fg=None, status=None):
+        self.root, self.btn, self.base = root, btn, base_text
+        self.bg = bg or btn.cget('bg')
+        self.fg = fg or btn.cget('fg')
+        self.status = status          # 하단 글줄에 까닭을 보일 함수(선택)
+        self.ver, self.why, self.phase, self.job = '', '', False, None
+
+    def on(self, ver, why=''):
+        self.ver, self.why = str(ver or ''), why or ''
+        try:
+            self.btn.config(text=f"{self.base}  (새 판 {self.ver})" if self.ver else self.base)
+        except Exception:
+            return
+        if self.status and self.why:
+            try:
+                self.status(f"새 판 {self.ver}이(가) 나왔습니다. {self.why}")
+            except Exception:
+                pass
+        if self.job is None:
+            self._tick()
+
+    def off(self):
+        if self.job is not None:
+            try:
+                self.root.after_cancel(self.job)
+            except Exception:
+                pass
+        self.job, self.ver, self.why = None, '', ''
+        try:
+            self.btn.config(text=self.base, bg=self.bg, fg=self.fg)
+        except Exception:
+            pass
+
+    def is_on(self):
+        return self.job is not None
+
+    def _tick(self):
+        self.phase = not self.phase
+        try:
+            if self.phase:
+                self.btn.config(bg=self.RED, fg=self.WHITE)
+            else:
+                self.btn.config(bg=self.YEL, fg=self.DARK)
+        except Exception:
+            self.job = None
+            return
+        self.job = self.root.after(500, self._tick)
+
+
 class Tip5Tk:
     DWELL = 5000
 
@@ -1106,6 +1160,8 @@ class AdvisorApp(tk.Tk):
                                   activebackground='#ffca28', relief=tk.FLAT, padx=14, pady=2, cursor='hand2',
                                   command=self._upd_now)
         self._upd_btn.pack(side=tk.RIGHT, padx=6, pady=3)
+        # Ver 0.88: 새 판이 있으면 [⟳ 업데이트] 단추가 빨강·노랑으로 깜빡이고 글자에 새 판 번호가 붙음
+        self._ub = UpdBlink(self, self._upd_btn, base_text="⟳ 업데이트", bg='#ffd54a', fg='#17211c')
         # Ver 0.75 (지침 37): [⟳ 업데이트] 바로 왼쪽 [📌 바탕화면 바로가기] → 설치하시겠습니까? → 체크로 고르기
         self._sc_btn = tk.Button(self._menubar, text="📌 바탕화면 바로가기", font=self.MENU_FONT, bg='#2e7d32', fg='white',
                                  activebackground='#1b5e20', activeforeground='white', relief=tk.FLAT, padx=12, pady=2,
@@ -1827,7 +1883,7 @@ class AdvisorApp(tk.Tk):
         if os.environ.get('RM200_NO_UPDATE'):
             return
         self._upd_check()
-        self.after(30 * 60 * 1000, self._upd_start)
+        self.after(10 * 60 * 1000, self._upd_start)   # Ver 0.88: 10분마다 확인 → 새 판이면 단추 깜빡임
 
     def _upd_now(self):
         self._set_status("새 판이 있는지 깃허브에서 확인하는 중...")
@@ -1849,11 +1905,14 @@ class AdvisorApp(tk.Tk):
                 messagebox.showinfo("새 판 확인", f"깃허브에 연결하지 못했습니다.\n{err}", parent=self)
             return
         if not info:
+            self._ub.off()
             if manual:
                 self._set_status(f"지금 쓰는 Ver {APP_VERSION}이(가) 최신판입니다.")
                 messagebox.showinfo("업데이트", f"지금 쓰는 Ver {APP_VERSION}이(가) 최신판입니다.", parent=self)
             return
+        self._ub.on(info.get('ver', ''))
         if info.get('full'):
+            self._ub.on(info.get('ver', ''), '새 압축을 받아야 합니다. 이 단추를 눌러 주세요.')
             self._set_status(f"새 판 {info['ver']}은(는) 새 압축을 받아야 합니다: {upd.PAGE}")
             if manual or not getattr(self, '_upd_full_told', False):
                 self._upd_full_told = True
@@ -1883,6 +1942,7 @@ class AdvisorApp(tk.Tk):
         if not info:
             return
         if self._upd_editing():
+            self._ub.on(info['ver'], '하던 일이 끝나면 저절로 바꿉니다.')
             self._set_status(f"새 판 {info['ver']}이(가) 있습니다. 하던 일이 끝나면 저절로 바꿉니다.")
             self.after(5000, self._upd_try_apply)
             return
@@ -1900,6 +1960,7 @@ class AdvisorApp(tk.Tk):
 
     def _upd_applied(self, info, err):
         if err is not None:
+            self._ub.on(info.get('ver', ''), '저절로 바꾸지 못했습니다. 이 단추를 누르면 다시 해 봅니다.')
             self._set_status(f"새 판으로 바꾸지 못했습니다(다음에 다시): {err}")
             return
         self._set_status(f"새 판 {info['ver']}(으)로 바꿨습니다. 다시 엽니다...")

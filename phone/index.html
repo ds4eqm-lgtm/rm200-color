@@ -121,6 +121,51 @@ footer{max-width:640px;margin:0 auto;padding:0 16px 28px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px}.kv b{color:var(--sub);font-weight:600}
 .hidden{display:none}
 </style>
+<script>/*UPDBLINK 공통 업데이트 깜빡임 (2026-12-14, 대표님 모든 프로그램)
+  새 판이 있는데 아직 바뀌지 않은 동안 오른쪽 위 [⟳ 업데이트] 단추가 빨강·노랑으로 깜빡입니다.
+  - 새 판을 찾으면 UPDBLINK.on(단추, '0.26', '까닭')  → 깜빡임 시작, 설명(title)에 새 판 번호와 까닭
+  - 새 판으로 바뀌었거나 최신판이면 UPDBLINK.off(단추)
+  - 받기·설치가 끝나 화면이 다시 열리면 새 코드에는 깜빡임이 없으므로 저절로 멈춥니다.
+  - 움직임 줄이기 설정을 켠 기기에서도 색은 바뀌어 보이게 합니다(깜빡임만 느리게).
+  쓰는 법: index.html의 <head> 안에 이 파일 내용을 <script>로 그대로 넣습니다(따로 받는 파일 없이). */
+(function(root){
+  if(root.UPDBLINK)return;
+  var CSS='@keyframes updBlinkK{0%,100%{background:#ffd54a;color:#1b1b1b;border-color:#e53935;box-shadow:0 0 0 0 rgba(229,57,53,0)}'+
+    '50%{background:#e53935;color:#fff;border-color:#ffd54a;box-shadow:0 0 0 5px rgba(229,57,53,.45)}}'+
+    '.upd-blink{animation:updBlinkK 1s ease-in-out infinite!important;position:relative;font-weight:700!important}'+
+    '.upd-blink::after{content:attr(data-ubv);position:absolute;top:-9px;right:-6px;background:#e53935;color:#fff;font-size:10px;line-height:1;'+
+    'padding:2px 4px;border-radius:8px;border:1px solid #fff;white-space:nowrap;pointer-events:none}'+
+    '@media (prefers-reduced-motion:reduce){.upd-blink{animation-duration:2s!important}}';
+  function css(){
+    if(document.getElementById('updBlinkCss'))return;
+    var s=document.createElement('style');s.id='updBlinkCss';s.textContent=CSS;
+    (document.head||document.documentElement).appendChild(s);
+  }
+  function el(b){return typeof b==='string'?document.getElementById(b):b}
+  var A={ver:'',why:''};
+  A.on=function(b,ver,why){
+    b=el(b);if(!b)return;css();
+    A.ver=String(ver||'');A.why=why||'';
+    if(!b.classList.contains('upd-blink')){
+      if(b.getAttribute('data-ub-title')===null)b.setAttribute('data-ub-title',b.getAttribute('title')||'');
+      b.classList.add('upd-blink');
+    }
+    b.setAttribute('data-ubv',A.ver?'새 판 '+A.ver:'새 판');
+    var t='새 판'+(A.ver?'('+A.ver+')':'')+'이 나왔습니다. '+(A.why||'저절로 받아 설치합니다. 지금 바로 바꾸려면 이 단추를 누르세요.')+' (기록은 그대로 남습니다)';
+    b.setAttribute('title',t);if(b.dataset&&'tip' in b.dataset)b.dataset.tip=t;
+  };
+  A.off=function(b){
+    b=el(b);if(!b)return;
+    b.classList.remove('upd-blink');b.removeAttribute('data-ubv');
+    var o=b.getAttribute('data-ub-title');if(o!==null){b.setAttribute('title',o);b.removeAttribute('data-ub-title')}
+    A.ver='';A.why='';
+  };
+  A.is=function(b){b=el(b);return !!(b&&b.classList.contains('upd-blink'))};
+  /* 버전 비교: '0.26' > '0.9' 처럼 점으로 나눈 숫자로 견줌 */
+  A.newer=function(a,b){var x=String(a).split('.'),y=String(b).split('.');
+    for(var i=0;i<Math.max(x.length,y.length);i++){var d=(parseInt(x[i],10)||0)-(parseInt(y[i],10)||0);if(d)return d>0}return false};
+  root.UPDBLINK=A;
+})(typeof window!=='undefined'?window:this);</script>
 </head>
 <body>
 <header>
@@ -738,7 +783,7 @@ root.ADMLOCK=A;
 })();
 
 'use strict';
-const VER = '0.87';  // 0.87 프로그램 잠금을 연 뒤 업데이트를 한 번 또는 연달아 눌러도 비밀번호 다시 묻지 않음 (10분 통행증) · 0.86 모든 칸 넓은 글자(전각)→보통 글자, 한글 입력기 조합 중에는 칸을 고쳐 쓰지 않음 · 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
+const VER = '0.88';  // 0.88 새 판이 있으면 오른쪽 위 [⟳ 업데이트] 단추가 빨강·노랑으로 깜빡임 (PC판·웹판·앱판) · 0.87 프로그램 잠금을 연 뒤 업데이트를 한 번 또는 연달아 눌러도 비밀번호 다시 묻지 않음 (10분 통행증) · 0.86 모든 칸 넓은 글자(전각)→보통 글자, 한글 입력기 조합 중에는 칸을 고쳐 쓰지 않음 · 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
 const VID = 0x0765, PID = 0x6001;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -2215,13 +2260,17 @@ function checkUpdate(){
   fetch('version.txt?t=' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(v => {
     v = v.trim();
     let done = null; try { done = sessionStorage.getItem('rm200_reload'); } catch(e){}
+    /* 0.88: 새 판이 있으면 [⟳ 업데이트] 깜빡임 (측정 중이라 기다릴 때·저절로 바꾸기가 막혔을 때 눈에 띄게) */
+    if (!v || v === VER){ if (v) UPDBLINK.off('updNow'); return; }
+    if (done === v){ UPDBLINK.on('updNow', v, '저절로 바꾸기가 막혔습니다. 이 단추를 누르면 지금 바로 바꿉니다.'); return; }
+    UPDBLINK.on('updNow', v, busy ? '측정이 끝나면 저절로 바뀝니다. 지금 바로 바꾸려면 이 단추를 누르세요.' : '');
     if (v && v !== VER && done !== v){
       const go = () => { if (busy) return setTimeout(go, 2000); try { sessionStorage.setItem('rm200_reload', v); } catch(e){} try{window.ADMLOCK&&ADMLOCK.updPass&&ADMLOCK.updPass()}catch(e){} location.reload(); };
       go();
     }
   }).catch(() => {});
 }
-checkUpdate(); setInterval(checkUpdate, 30 * 60 * 1000);
+checkUpdate(); setInterval(checkUpdate, 10 * 60 * 1000); // 0.88: 10분마다 확인
 // Ver 0.67: 맨 위 [⟳ 업데이트] = 지금 바로 새 판 확인 (앱판은 앱 자체 업데이트, 웹판은 화면 새 판)
 $('updNow').onclick = () => {
   if (window.RMAPP && RMAPP.updateNow){ toast(APPV && APPV !== VER ? '앱 본체 Ver' + APPV + ' → Ver' + VER + ' 받기 확인 중…' : '새 판 확인 중…'); try{window.ADMLOCK&&ADMLOCK.updPass&&ADMLOCK.updPass()}catch(e){} RMAPP.updateNow(); return; }
@@ -2229,7 +2278,8 @@ $('updNow').onclick = () => {
   fetch('version.txt?t=' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(v => {
     v = v.trim();
     if (!v){ toast('인터넷에 연결되지 않아 새 판을 확인하지 못했습니다'); return; }
-    if (v === VER){ toast('지금 쓰는 Ver' + VER + '이(가) 최신판입니다'); return; }
+    if (v === VER){ UPDBLINK.off('updNow'); toast('지금 쓰는 Ver' + VER + '이(가) 최신판입니다'); return; }
+    UPDBLINK.on('updNow', v, '지금 받아서 설치하는 중입니다.');
     let p = 0; const step = () => { p += 20; toast(p < 100 ? '① 새 판 Ver' + v + ' 받는 중 ' + p + '%' : '① 100% 받음 → ② 설치 중 100% → 다시 켭니다'); if (p < 100) setTimeout(step, 250); else setTimeout(() => { if (busy) return setTimeout(step, 2000); try { sessionStorage.setItem('rm200_reload', v); } catch(e){} try{window.ADMLOCK&&ADMLOCK.updPass&&ADMLOCK.updPass()}catch(e){} location.reload(); }, 700); };
     fetch('index.html?t=' + Date.now(), {cache:'reload'}).catch(() => {}).finally(step);
   }).catch(() => toast('인터넷에 연결되지 않아 새 판을 확인하지 못했습니다'));
