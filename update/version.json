@@ -1,20 +1,20 @@
 {
- "ver": "0.88",
+ "ver": "0.89",
  "files": {
   "admlock_tk.py": "6bede72fa62d82df51deac0bfb102da75869281d3a3bb21ac5bcf2fed0f87fb3",
   "hist_py.py": "2f4c40d01a2ecac039422d69647f51451802ba96d19f56f75f6fa9feb129bcb3",
   "make_shortcut.py": "f8bfe70f0ebaedc0a7c784fafc580a42ec0d826f45f339a5b589e4b0a3439223",
   "materials.json": "9c74d1bc0a57426ebc7a72194da2b6410871ba052d038e187a596fe41771b86f",
   "pantone_fandecks.json": "4e7059ebef090795cfd2b323d264d95d1dc20501604776493657ee27bb2d5e0a",
-  "rm200_color.py": "2673cd72b8dd6765befacf3ed808c88a1e5872b11e885f7460ebcf5973b80e6b",
+  "rm200_color.py": "5c830707df1bf4cbd046782a8104affba07239f7a441b8945082446283a1beaf",
   "rm200_safe.py": "933a48f4ae7d2f243f80046fcf59f89f021338b50bdc0f7e420f30ea9475d429",
   "rm200_sync.py": "4754f6cf96f53b0b015ea72609fabaeacd647833423d2103e18115c2d96a5f47",
-  "rm200_update.py": "5e3aa58ff8734b944eefa37268c67c28eb64d87add1d1eb1fb44e2022f6c86d1",
+  "rm200_update.py": "57394f50cb117f40bc1cc58f4f69107f02fb06d1ad749ec9bfcba4c2016b6279",
   "rm200color.ico": "6d9f934e85a1afbe5ae386213d6a34ad3d3f0851e42d44bf0e882df81f06af65",
   "rm200lib.py": "6a2d1bfd323783848b7f76925fee743b5ec4f8ff9bab3eb6056a609aec1ca72c",
   "run.py": "f0ecaac8a3d3a4de8f4fde77a947475a609bd33076c94f522d966ba68c842ad1",
   "xrite_sync.py": "8c26c218704ef012744c4aebdacfa62f4d0f02e35125aeac7a8b08c28a5461c2"
  },
  "full": false,
- "note": "새 판이 있으면 오른쪽 위 [⟳ 업데이트] 단추가 빨강·노랑으로 깜빡임"
+ "note": "버전 표기를 'Ver 0.89'처럼 (V 대문자·er 소문자·한 칸 띄움)"
 }

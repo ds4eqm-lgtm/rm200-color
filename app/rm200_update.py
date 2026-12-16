@@ -74,7 +74,7 @@ def apply(info, app_dir=HERE, progress=None):
                 progress(t)
             except Exception:
                 pass
-    tell(f"① 새 판 {ver} 받는 중 0%")
+    tell(f"① 새 판 Ver {ver} 받는 중 0%")
     for name, want in files.items():
         if name not in need:
             continue
@@ -85,8 +85,8 @@ def apply(info, app_dir=HERE, progress=None):
         with open(os.path.join(stage, name), "wb") as f:
             f.write(data)
         todo.append(name)
-        tell(f"① 새 판 {ver} 받는 중 {len(todo) * 100 // max(1, len(need))}%")
-    tell(f"① 새 판 {ver} 100% 받음 ✔ → ② 설치 중 0%")
+        tell(f"① 새 판 Ver {ver} 받는 중 {len(todo) * 100 // max(1, len(need))}%")
+    tell(f"① 새 판 Ver {ver} 100% 받음 ✔ → ② 설치 중 0%")
     keep = os.path.join(os.path.dirname(app_dir), "app_이전")
     os.makedirs(keep, exist_ok=True)
     for name in todo:
@@ -95,7 +95,7 @@ def apply(info, app_dir=HERE, progress=None):
             shutil.copy2(cur, os.path.join(keep, name))
     for i, name in enumerate(todo, 1):
         os.replace(os.path.join(stage, name), os.path.join(app_dir, name))
-        tell(f"① 새 판 {ver} 100% 받음 ✔ → ② 설치 중 {i * 100 // max(1, len(todo))}%")
+        tell(f"① 새 판 Ver {ver} 100% 받음 ✔ → ② 설치 중 {i * 100 // max(1, len(todo))}%")
     with open(os.path.join(app_dir, "VERSION"), "w", encoding="utf-8") as f:
         f.write(str(info["ver"]))
     shutil.rmtree(stage, ignore_errors=True)

@@ -13,6 +13,7 @@ import argparse
 import datetime as dt
 import json
 import math
+import re
 import os
 import struct
 import sys
@@ -28,6 +29,12 @@ import xrite_sync as xs
 rm.confirm = lambda t, x: messagebox.askyesno(t, x)
 
 APP_VERSION = os.environ.get('RM200_APP_VERSION', '0.1')
+
+
+def VL(v):
+    """Ver 0.89 (2026-12-16 대표님): 판 이름은 늘 'Ver 0.89'처럼 (V 대문자·er 소문자·한 칸 띄움)"""
+    v = re.sub(r'^\s*v(er)?\.?\s*', '', str(v or ''), flags=re.I)
+    return f"Ver {v}" if v else ''
 
 try:
     from PIL import Image, ImageTk, ImageCms
@@ -685,12 +692,12 @@ class UpdBlink:
     def on(self, ver, why=''):
         self.ver, self.why = str(ver or ''), why or ''
         try:
-            self.btn.config(text=f"{self.base}  (새 판 {self.ver})" if self.ver else self.base)
+            self.btn.config(text=f"{self.base}  (새 판 {VL(self.ver)})" if self.ver else self.base)
         except Exception:
             return
         if self.status and self.why:
             try:
-                self.status(f"새 판 {self.ver}이(가) 나왔습니다. {self.why}")
+                self.status(f"새 판 {VL(self.ver)}이(가) 나왔습니다. {self.why}")
             except Exception:
                 pass
         if self.job is None:
@@ -1241,7 +1248,7 @@ class AdvisorApp(tk.Tk):
 
     def _menu_manual(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        cand = [os.path.join(root, f"사용설명서_Ver{APP_VERSION}.txt")]
+        cand = [os.path.join(root, f"사용설명서_Ver {APP_VERSION}.txt"), os.path.join(root, f"사용설명서_Ver{APP_VERSION}.txt")]
         try:
             cand += sorted(os.path.join(root, f) for f in os.listdir(root)
                            if f.startswith("사용설명서") and f.endswith(".txt"))
@@ -1862,7 +1869,7 @@ class AdvisorApp(tk.Tk):
             chip.pack(side=tk.LEFT, padx=2)
             d = tk.Label(chip, text="●", bg='#ffffff', fg='#2e7d32', font=('맑은 고딕', 8))
             d.pack(side=tk.LEFT, padx=(4, 0))
-            tk.Label(chip, text=f"{name}{' (이 PC)' if me else ''} {ver}", bg='#ffffff', fg='#1e3a5f',
+            tk.Label(chip, text=f"{name}{' (이 PC)' if me else ''} {VL(ver)}", bg='#ffffff', fg='#1e3a5f',
                      font=('맑은 고딕', 8, 'bold')).pack(side=tk.LEFT, padx=(2, 5))
             self._online_dots.append(d)
         if not getattr(self, '_online_blinking', False):
@@ -1913,10 +1920,10 @@ class AdvisorApp(tk.Tk):
         self._ub.on(info.get('ver', ''))
         if info.get('full'):
             self._ub.on(info.get('ver', ''), '새 압축을 받아야 합니다. 이 단추를 눌러 주세요.')
-            self._set_status(f"새 판 {info['ver']}은(는) 새 압축을 받아야 합니다: {upd.PAGE}")
+            self._set_status(f"새 판 Ver {info['ver']}은(는) 새 압축을 받아야 합니다: {upd.PAGE}")
             if manual or not getattr(self, '_upd_full_told', False):
                 self._upd_full_told = True
-                if messagebox.askyesno("새 판", f"새 판 {info['ver']}은(는) 바탕 부품도 바뀌어 새로 받아야 합니다.\n"
+                if messagebox.askyesno("새 판", f"새 판 Ver {info['ver']}은(는) 바탕 부품도 바뀌어 새로 받아야 합니다.\n"
                                        "받는 곳 페이지를 열까요? (내 팔레트·이색 장부는 공용 저장소에 있어 그대로입니다)",
                                        parent=self):
                     import webbrowser
