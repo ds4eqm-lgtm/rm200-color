@@ -7762,7 +7762,7 @@ class AdvisorApp(tk.Tk):
     def _ph_open(self):
         if self._ph['mode'].get() == 'A':
             self._ph['mode'].set('2')
-        ps = filedialog.askopenfilenames(title="본판 사진 (여러 장 고를 수 있음)", filetypes=[("사진", "*.jpg *.jpeg *.png *.webp *.bmp"), ("모든 파일", "*.*")])
+        ps = filedialog.askopenfilenames(title="본판 사진 여러 장 고르기 — Ctrl을 누른 채 하나씩 누르거나, Shift로 처음~끝, Ctrl+A로 모두", filetypes=[("사진", "*.jpg *.jpeg *.png *.webp *.bmp"), ("모든 파일", "*.*")])
         if not ps:
             return
         self._ph['files'] = list(ps)
@@ -7886,7 +7886,7 @@ class AdvisorApp(tk.Tk):
         p['lab'] = tuple(round(v, 2) for v in self._ph_correct(sl, wl))
 
     def _pha_open(self):
-        ps = filedialog.askopenfilenames(title="같은 견본 사진 (여러 장 고를 수 있음, 5장 이상 권장)", filetypes=[("사진", "*.jpg *.jpeg *.png *.webp *.bmp"), ("모든 파일", "*.*")])
+        ps = filedialog.askopenfilenames(title="같은 견본 사진 여러 장 고르기 — Ctrl을 누른 채 하나씩 누르거나, Shift로 처음~끝, Ctrl+A로 모두 (5장 이상 권장)", filetypes=[("사진", "*.jpg *.jpeg *.png *.webp *.bmp"), ("모든 파일", "*.*")])
         if not ps:
             return
         self._ph['mode'].set('A')
