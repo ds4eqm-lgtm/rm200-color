@@ -7595,11 +7595,14 @@ class AdvisorApp(tk.Tk):
         frame = ttk.Frame(nb, padding=8)
         nb.add(frame, text="사진으로 찾기")
         self._ph_frame = frame
-        self._ph = {'white': None, 'white1': None, 'im': None, 'mode': tk.StringVar(value='2'), 'tap': 's',
-                    'last': None, 'files': []}
+        self._ph = {'white': None, 'white1': None, 'im': None, 'mode': tk.StringVar(value='A'), 'tap': 's',
+                    'last': None, 'files': [], 'A': [], 'Ai': 0, 'Apos': None}
         left = ttk.Frame(frame); left.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         right = ttk.Frame(frame, width=420); right.pack(side=tk.RIGHT, fill=tk.Y, padx=(8, 0))
         row = ttk.Frame(left); row.pack(fill=tk.X)
+        # Ver 0.90: 같은 견본을 원하는 만큼(5장·10장…) 찍어 흰 종이로 장마다 바로잡은 뒤 평균
+        ttk.Radiobutton(row, text="여러 장 평균 (권장)", value='A', variable=self._ph['mode'],
+                        command=self._ph_redo).pack(side=tk.LEFT, padx=(0, 8))
         ttk.Radiobutton(row, text="사진 두 장 (A4 먼저)", value='2', variable=self._ph['mode'],
                         command=self._ph_redo).pack(side=tk.LEFT)
         ttk.Radiobutton(row, text="한 장에 같이 (흰 종이 → 잴 곳 차례로 누르기)", value='1', variable=self._ph['mode'],
@@ -7610,6 +7613,14 @@ class AdvisorApp(tk.Tk):
         tk.Button(row2, text="② 본판 사진 열기 (여러 장 가능)", command=self._ph_open, relief=tk.FLAT, padx=10,
                   font=('맑은 고딕', 10, 'bold'), bg='#1e6fd9', fg='white', cursor='hand2').pack(side=tk.LEFT, padx=6)
         ttk.Button(row2, text="흰 종이 누르기", command=lambda: self._ph.update(tap='w') or self._set_status("사진 속 흰 종이를 누르십시오")).pack(side=tk.LEFT)
+        rowA = ttk.Frame(left); rowA.pack(fill=tk.X, pady=(0, 4))
+        tk.Button(rowA, text="여러 장 평균: 견본 사진 더하기 (5장·10장… 원하는 만큼)", command=self._pha_open, relief=tk.FLAT, padx=10,
+                  font=('맑은 고딕', 10, 'bold'), bg='#2e7d32', fg='white', cursor='hand2').pack(side=tk.LEFT)
+        ttk.Button(rowA, text="잴 곳 고치기", command=lambda: self._ph.update(tap='s') or self._set_status("사진 속 잴 곳(견본)을 누르십시오. 고친 자리는 다음에 더하는 사진에도 씁니다")).pack(side=tk.LEFT, padx=4)
+        ttk.Button(rowA, text="평균에 넣기/빼기", command=self._pha_toggle).pack(side=tk.LEFT)
+        ttk.Button(rowA, text="고른 사진 빼기", command=self._pha_del).pack(side=tk.LEFT, padx=4)
+        ttk.Button(rowA, text="모두 빼기", command=self._pha_clear).pack(side=tk.LEFT)
+        ttk.Label(left, foreground='#2e7d32', text="여러 장 평균: 같은 견본을 흰 A4 종이 위에 반쯤 걸쳐 올리고 불빛·자리를 바꿔 가며 여러 장 찍으십시오. 장마다 흰 종이로 바로잡아 평균을 내고, 혼자 튀는 사진은 저절로 뺍니다. ▢ 흰 종이 · ○ 잴 곳").pack(anchor='w')
         self._ph_wst = tk.StringVar(value="아직 흰 종이 사진이 없습니다.")
         ttk.Label(left, textvariable=self._ph_wst, foreground='#555').pack(anchor='w')
         self._ph_cv = tk.Canvas(left, bg='#f4f6fa', highlightthickness=1, highlightbackground='#d5dbe5', cursor='crosshair')
@@ -7652,7 +7663,7 @@ class AdvisorApp(tk.Tk):
         ttk.Button(gr, text="안내 복사", command=gcopy).pack(side=tk.RIGHT)
         gt.pack(fill=tk.BOTH, expand=True)
         gshow()
-        self._ph_text("① A4 흰 종이 사진 → ② 본판 사진을 여십시오.\n사진은 기계보다 오차가 큽니다(보통 ΔE 3~6).")
+        self._ph_text("[여러 장 평균 (권장)] 같은 견본 사진을 원하는 만큼(5장 이상 권장) 더하십시오.\n두 장 방식은 ① A4 흰 종이 사진 → ② 본판 사진을 여십시오.\n사진은 기계보다 오차가 큽니다(보통 ΔE 3~6).")
 
     def _ph_text(self, t, rows=None):
         w = self._ph_res
@@ -7701,6 +7712,8 @@ class AdvisorApp(tk.Tk):
         return f"흰 종이 읽음 ✔ 밝기 {L:.0f}%.{cast}"
 
     def _ph_open(self):
+        if self._ph['mode'].get() == 'A':
+            self._ph['mode'].set('2')
         ps = filedialog.askopenfilenames(title="본판 사진 (여러 장 고를 수 있음)", filetypes=[("사진", "*.jpg *.jpeg *.png *.webp *.bmp"), ("모든 파일", "*.*")])
         if not ps:
             return
@@ -7738,6 +7751,17 @@ class AdvisorApp(tk.Tk):
         self._ph['k'] = k
         self._ph['tk'] = ImageTk.PhotoImage(im.resize((max(1, int(im.size[0] * k)), max(1, int(im.size[1] * k)))))
         c.create_image(0, 0, anchor='nw', image=self._ph['tk'])
+        if self._ph['mode'].get() == 'A':
+            p = self._pha_cur()
+            if p and p['im'] is im:
+                W0, H0 = im.size
+                wx, wy = p['w'][0] * W0 * k, p['w'][1] * H0 * k
+                c.create_rectangle(wx - 14, wy - 14, wx + 14, wy + 14, outline='white', width=3, dash=(4, 2))
+                c.create_rectangle(wx - 16, wy - 16, wx + 16, wy + 16, outline='#1e6fd9', width=1)
+                sx, sy = p['s'][0] * W0 * k, p['s'][1] * H0 * k
+                c.create_oval(sx - 12, sy - 12, sx + 12, sy + 12, outline='white', width=3)
+                c.create_oval(sx - 14, sy - 14, sx + 14, sy + 14, outline='black', width=1)
+            return
         if self._ph.get('last'):
             x, y, s = self._ph['last']
             c.create_oval(x * k - 12, y * k - 12, x * k + 12, y * k + 12, outline='white', width=3)
@@ -7749,6 +7773,17 @@ class AdvisorApp(tk.Tk):
             return
         k = self._ph.get('k', 1)
         x, y = e.x / k, e.y / k
+        if self._ph['mode'].get() == 'A':
+            p = self._pha_cur()
+            if not p or p['im'] is not im:
+                return
+            t = self._ph.get('tap') or 's'
+            p[t] = [min(1, max(0, x / im.size[0])), min(1, max(0, y / im.size[1]))]
+            self._ph['Apos'] = {'w': list(p['w']), 's': list(p['s'])}
+            self._pha_calc(p); self._ph['tap'] = 's'
+            self._set_status(("흰 종이 자리를 고쳤습니다. " + p['wsay']) if t == 'w' else f"{self._ph['Ai'] + 1}번째 사진의 잴 곳을 고쳤습니다. 평균을 다시 냈습니다")
+            self._ph_draw(); self._ph_redo()
+            return
         if self._ph['mode'].get() == '1' and self._ph['tap'] == 'w':
             lin, clip = self._area_lin(im, x, y, max(4, im.size[0] / 40))
             self._ph['white1'] = lin; self._ph['tap'] = 's'
@@ -7767,9 +7802,165 @@ class AdvisorApp(tk.Tk):
         white = self._ph['white'] if self._ph['mode'].get() == '2' else self._ph['white1']
         return self._ph_correct(lin, white), self._lin2lab(*lin) if white else None
 
+    # ---- Ver 0.90: 여러 장 평균 ----
+    def _pha_cur(self):
+        A = self._ph.get('A') or []
+        i = self._ph.get('Ai', 0)
+        return A[i] if 0 <= i < len(A) else None
+
+    def _pha_auto_white(self, im):
+        sm = im.resize((96, max(1, int(96 * im.size[1] / im.size[0])))) if im.size[0] > 96 else im
+        W, H = sm.size; n = 12; best = None
+        px = sm.load()
+        for gy in range(n):
+            for gx in range(n):
+                x0, x1 = int(gx * W / n + W / n * .2), int((gx + 1) * W / n - W / n * .2)
+                y0, y1 = int(gy * H / n + H / n * .2), int((gy + 1) * H / n - H / n * .2)
+                vals = [px[x, y] for y in range(y0, max(y0 + 1, y1)) for x in range(x0, max(x0 + 1, x1)) if x < W and y < H]
+                if not vals:
+                    continue
+                k = len(vals)
+                R = sum(v[0] for v in vals) / k; G = sum(v[1] for v in vals) / k; B = sum(v[2] for v in vals) / k
+                m = (R + G + B) / 3
+                sd = (sum(((v[0] + v[1] + v[2]) / 3 - m) ** 2 for v in vals) / k) ** .5
+                clip = sum(1 for v in vals if max(v) >= 250) / k
+                score = m - (max(R, G, B) - min(R, G, B)) * 1.5 - sd * 2 - (60 if clip > .5 else 0)
+                if best is None or score > best[0]:
+                    best = (score, (gx + .5) / n, (gy + .5) / n)
+        return [best[1], best[2]] if best else [.15, .15]
+
+    def _pha_calc(self, p):
+        im = p['im']; W, H = im.size
+        wl, wc = self._area_lin(im, p['w'][0] * W, p['w'][1] * H, max(4, min(W, H) / 30))
+        sl, _ = self._area_lin(im, p['s'][0] * W, p['s'][1] * H, max(3, min(W, H) / 40))
+        p['wsay'] = self._ph_white_say(wl, wc)
+        p['bad'] = wc > 0.25 or (wl[0] * 0.2126 + wl[1] * 0.7152 + wl[2] * 0.0722) < 0.12
+        p['lab'] = tuple(round(v, 2) for v in self._ph_correct(sl, wl))
+
+    def _pha_open(self):
+        ps = filedialog.askopenfilenames(title="같은 견본 사진 (여러 장 고를 수 있음, 5장 이상 권장)", filetypes=[("사진", "*.jpg *.jpeg *.png *.webp *.bmp"), ("모든 파일", "*.*")])
+        if not ps:
+            return
+        self._ph['mode'].set('A')
+        self._pha_add(ps)
+
+    def _pha_add(self, ps):
+        A = self._ph['A']
+        for i, path in enumerate(ps):
+            self._set_status(f"지금 하는 일: 견본 사진 {len(ps)}장 읽기 · {i + 1}번째 ({round((i + 1) / len(ps) * 100)}%)")
+            try:
+                self.update_idletasks()
+            except Exception:
+                pass
+            try:
+                im = self._ph_load(path, 800)
+            except Exception:
+                continue
+            pos = self._ph.get('Apos')
+            p = {'im': im, 'name': os.path.basename(path), 'use': True, 'out': False, 'keep': False,
+                 'w': list(pos['w']) if pos else self._pha_auto_white(im), 's': list(pos['s']) if pos else [.5, .5]}
+            self._pha_calc(p); A.append(p)
+        self._ph['Ai'] = len(A) - 1
+        cur = self._pha_cur()
+        if cur:
+            self._ph['im'] = cur['im']; self._ph['name'] = cur['name']
+        self._set_status(f"견본 사진 {len(A)}장으로 평균을 냅니다 (100%). ▢ 흰 종이·○ 잴 곳 자리가 맞는지 보십시오")
+        self._ph_draw(); self._ph_redo()
+
+    def _pha_toggle(self):
+        p = self._pha_cur()
+        if p:
+            p['use'] = not p['use']; p['out'] = False; p['keep'] = True
+            self._ph_redo()
+
+    def _pha_del(self):
+        A = self._ph['A']; i = self._ph.get('Ai', 0)
+        if 0 <= i < len(A):
+            A.pop(i); self._ph['Ai'] = max(0, min(i, len(A) - 1))
+            cur = self._pha_cur(); self._ph['im'] = cur['im'] if cur else None
+            self._ph_draw(); self._ph_redo()
+
+    def _pha_clear(self):
+        if self._ph['A'] and messagebox.askyesno("사진", f"넣은 견본 사진 {len(self._ph['A'])}장을 모두 뺄까요? (사진 파일은 그대로 남습니다)"):
+            self._ph['A'] = []; self._ph['Ai'] = 0; self._ph['Apos'] = None; self._ph['im'] = None
+            self._ph_draw(); self._ph_redo()
+
+    @staticmethod
+    def _pha_mean(L):
+        return tuple(round(sum(p['lab'][i] for p in L) / len(L), 2) for i in range(3))
+
+    def _pha_result(self):
+        A = self._ph['A']
+        t = self._ph_list
+        t.delete(*t.get_children())
+        if not A:
+            self._ph['lab'] = None
+            self._ph_text("[여러 장 평균] 아직 견본 사진이 없습니다. [여러 장 평균: 견본 사진 더하기]로 같은 견본 사진을 5장 이상 넣으십시오.")
+            return
+        cand = [p for p in A if p['use'] or p['out']]
+        if len(cand) >= 3:
+            m0 = self._pha_mean(cand)
+            ds = [de2000(*m0, *p['lab']) for p in cand]
+            med = sorted(ds)[len(ds) // 2]
+            for p, d in zip(cand, ds):
+                if not p['keep']:
+                    p['out'] = d > max(3, med * 2.5); p['use'] = not p['out']
+        else:
+            for p in cand:
+                if not p['keep']:
+                    p['out'] = False; p['use'] = True
+        U = [p for p in A if p['use']]
+        avg = self._pha_mean(U) if U else None
+        for i, p in enumerate(A):
+            d = de2000(*avg, *p['lab']) if avg else None
+            mark = '✔' if p['use'] else ('튀어서 뺌' if p['out'] else '뺌')
+            t.insert('', 'end', iid=str(i), values=(f"{i + 1}. {p['name']} [{mark}]", f"{p['lab'][0]:.1f} {p['lab'][1]:.1f} {p['lab'][2]:.1f}",
+                                                    f"평균에서 ΔE {d:.2f}" if d is not None else ''))
+        try:
+            t.selection_set(str(self._ph.get('Ai', 0)))
+        except Exception:
+            pass
+        if not U:
+            self._ph['lab'] = None
+            self._ph_text("평균에 쓸 사진이 없습니다. 목록에서 사진을 고르고 [평균에 넣기/빼기]를 누르십시오.")
+            return
+        self._ph['lab'] = avg; self._ph['name'] = f"{len(U)}장 평균"
+        ds = [de2000(*avg, *p['lab']) for p in U]
+        sp = sum(ds) / len(ds)
+        trust = ("사진이 적습니다. 5장 이상 찍으면 더 정확합니다" if len(U) < 3 else "사진끼리 거의 같습니다 — 믿을 만합니다" if sp <= 1
+                 else "사진끼리 조금 다릅니다 — 보통" if sp <= 2.5 else "사진끼리 차이가 큽니다 — 불빛을 고르게 해서 더 찍어 보십시오")
+        L, a, b = avg
+        rows = [(f"견본 사진 {len(U)}장 평균" + (f" ({len(A)}장 중 {len(A) - len(U)}장 뺌)" if len(A) > len(U) else '')
+                 + f"\nL {L:.1f}  a {a:.1f}  b {b:.1f}\n", 'h'),
+                (f"흰 종이로 장마다 바로잡은 뒤 평균 · 평균에서 떨어진 정도 평균 ΔE {sp:.2f} (가장 먼 사진 {max(ds):.2f})\n{trust}\n",)]
+        bad = [str(i + 1) for i, p in enumerate(A) if p.get('bad')]
+        if bad:
+            rows.append((f"⚠ {', '.join(bad)}번째 사진은 흰 종이가 너무 밝거나 어둡습니다.\n",))
+        mat = self._mat_get()
+        if mat:
+            rows.append((f"재질: {mat['n']}\n",))
+        for j, key in enumerate(self._deck_keys(self._ph_deck.get())[:3]):
+            hit = self._rank_for(L, a, b, key, 5)
+            if not hit:
+                continue
+            rows.append((f"\n{j + 1}번째 견본책: {self._deck_label(key)}\n", 'h'))
+            for i, (dE, nm, dk, _) in enumerate(hit):
+                rows.append((f"  {i + 1}순위  {nm}  ΔE {dE:.2f}" + ('' if key else f"  · {dk}") + "\n",))
+        it = self._cm_item() if hasattr(self, 'cm_tree') else None
+        if it and it.get('master'):
+            dE = de2000(*it['master'], L, a, b)
+            rows.append((f"\n이색 묶음 '{it['name']}' 원본과 ΔE {dE:.2f} → {self._cm_verdict(dE, it)}\n", 'h'))
+        rows.append(("\n목록에서 사진을 고르면 왼쪽에 크게 보입니다. 자리가 틀렸으면 [잴 곳 고치기]·[흰 종이 누르기] 뒤 사진을 누르십시오. [이 색을 이색 묶음에 넣기]는 평균 색을 넣습니다.",))
+        self._ph_text('', rows)
+
     def _ph_redo(self):
         if not hasattr(self, '_ph_res'):
             return
+        if self._ph['mode'].get() == 'A':
+            cur = self._pha_cur()
+            self._ph['im'] = cur['im'] if cur else None
+            self._ph_draw()
+            return self._pha_result()
         lab, raw = self._ph_lab()
         if lab is None:
             return
@@ -7818,6 +8009,12 @@ class AdvisorApp(tk.Tk):
 
     def _ph_list_pick(self):
         s = self._ph_list.selection()
+        if s and self._ph['mode'].get() == 'A':
+            i = int(s[0])
+            if i != self._ph.get('Ai'):
+                self._ph['Ai'] = i; cur = self._pha_cur()
+                self._ph['im'] = cur['im'] if cur else None; self._ph_draw()
+            return
         if s:
             self._ph_show(self._ph['files'][int(s[0])])
 

@@ -303,8 +303,14 @@ footer{max-width:640px;margin:0 auto;padding:0 16px 28px}
     <div style="display:flex;gap:8px"><button class="sub" id="gcopy">안내 복사</button><button class="sub" id="gsend">카카오톡 등으로 보내기</button></div>
   </div>
   <div class="card" id="phcard"><h4>모바일 폰 사진으로 팬톤 찾기</h4>
-  <div class="seg"><button id="pm2" class="on">사진 두 장 (A4 먼저)</button><button id="pm1">한 장에 같이</button></div>
-  <div id="ph2">
+  <div class="seg"><button id="pmA" class="on">여러 장 평균 (권장)</button><button id="pm2">사진 두 장 (A4 먼저)</button><button id="pm1">한 장에 같이</button></div>
+  <div id="phA">
+    <p class="note" style="margin:0 0 8px">같은 견본을 흰 A4 종이 위에 반쯤 걸쳐 올리고, 불빛·자리·각도를 조금씩 바꿔 가며 원하는 만큼(5장, 10장, 20장…) 찍으십시오. 장마다 흰 종이로 바로잡은 색을 모아 <b>평균</b>을 냅니다. 조명마다 생기는 차이가 고르게 섞이므로 많이 찍을수록 더 정확하고, 혼자 튀는 사진은 저절로 뺍니다.</p>
+    <div style="display:flex;gap:8px"><label class="sub" style="flex:1;text-align:center;cursor:pointer;margin:0">📷 한 장 찍어 더하기<input type="file" id="pAcam" accept="image/*" capture="environment" style="display:none"></label>
+    <label class="sub" style="flex:1;text-align:center;cursor:pointer;margin:0">🖼 사진 여러 장 고르기<input type="file" id="pAfile" accept="image/*" multiple style="display:none"></label></div>
+    <div class="seg" style="margin:8px 0 0"><button id="pAw">흰 종이 자리 고치기</button><button id="pAs">잴 곳 고치기</button><button id="pAclr">사진 모두 빼기</button></div>
+  </div>
+  <div id="ph2" class="hidden">
     <p class="note" style="margin:0 0 8px">① 흰 A4 복사지를 찍고, ② 같은 자리·같은 높이·같은 불빛에서 본판(잴 물건)을 찍어 두 장을 차례로 고르십시오. A4 흰색으로 그 카메라와 불빛의 색을 바로잡은 뒤 팬톤 1~4순위를 찾습니다.</p>
     <label class="sub" style="display:block;text-align:center;cursor:pointer;margin:0">① A4 흰 종이 사진 고르기<input type="file" id="pfw" accept="image/*" style="display:none"></label>
     <div class="msg" id="pwst" style="margin-top:6px">아직 흰 종이 사진이 없습니다.</div>
@@ -313,11 +319,12 @@ footer{max-width:640px;margin:0 auto;padding:0 16px 28px}
     <p class="note" style="margin:0 0 8px">흰 A4 종이 위에 본판을 반쯤 걸쳐 올려 한 장에 같이 찍으십시오. 사진을 고른 뒤 사진 속 흰 종이를 한 번, 잴 곳을 한 번 누르면 됩니다. 두 장보다 이 방법이 더 정확합니다(카메라가 사진마다 밝기를 바꾸기 때문).</p>
     <div class="seg" style="margin-top:0"><button id="ptw">흰 종이 누르기</button><button id="pts" class="on">잴 곳 누르기</button></div>
   </div>
-  <label class="sub" style="display:block;text-align:center;cursor:pointer;margin:6px 0 0" id="pflab">② 본판 사진 고르기<input type="file" id="pfile" accept="image/*" multiple style="display:none"></label>
+  <label class="sub hidden" style="display:block;text-align:center;cursor:pointer;margin:6px 0 0" id="pflab">② 본판 사진 고르기<input type="file" id="pfile" accept="image/*" multiple style="display:none"></label>
   <div style="margin-top:10px"><span class="dim">찾을 견본책</span><select id="phdeck" style="width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;margin-top:4px"></select></div>
   <div id="pwrap" class="hidden" style="position:relative;margin-top:10px"><canvas id="pcv" style="width:100%;border-radius:10px;touch-action:manipulation"></canvas><div id="pmark"></div><div id="pmark2"></div></div>
   <div id="ppick" style="margin-top:8px"></div>
   <div id="pmulti" style="margin-top:8px"></div>
+  <div id="pavg" style="margin-top:8px"></div>
   <details style="margin-top:10px"><summary class="dim">사진을 정확하게 찍는 법</summary><div class="note">
   1. 해가 들지 않는 창가 낮 빛이나 밝은 흰 형광등 아래에서, 플래시는 끄고 찍습니다.<br>
   2. 모바일 폰을 물건과 나란하게(위에서 똑바로) 들고, 그림자와 반사가 없게 합니다.<br>
@@ -783,7 +790,7 @@ root.ADMLOCK=A;
 })();
 
 'use strict';
-const VER = '0.89';  // 0.89 버전 표기를 'Ver 0.89'처럼 (V 대문자·er 소문자·한 칸 띄움) · 0.88 새 판이 있으면 오른쪽 위 [⟳ 업데이트] 단추가 빨강·노랑으로 깜빡임 (PC판·웹판·앱판) · 0.87 프로그램 잠금을 연 뒤 업데이트를 한 번 또는 연달아 눌러도 비밀번호 다시 묻지 않음 (10분 통행증) · 0.86 모든 칸 넓은 글자(전각)→보통 글자, 한글 입력기 조합 중에는 칸을 고쳐 쓰지 않음 · 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
+const VER = '0.90';  // 0.90 사진으로 찾기: 같은 견본을 원하는 만큼(5장·10장…) 찍어 흰 종이로 장마다 바로잡은 뒤 평균 (PC판·웹판·앱판) · 0.89 버전 표기를 'Ver 0.89'처럼 (V 대문자·er 소문자·한 칸 띄움) · 0.88 새 판이 있으면 오른쪽 위 [⟳ 업데이트] 단추가 빨강·노랑으로 깜빡임 (PC판·웹판·앱판) · 0.87 프로그램 잠금을 연 뒤 업데이트를 한 번 또는 연달아 눌러도 비밀번호 다시 묻지 않음 (10분 통행증) · 0.86 모든 칸 넓은 글자(전각)→보통 글자, 한글 입력기 조합 중에는 칸을 고쳐 쓰지 않음 · 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
 const VID = 0x0765, PID = 0x6001;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -921,7 +928,7 @@ function deckSay(v){ return v === '@own' ? '내가 가진 견본책에서' : v =
 $('mdeck').onchange = () => { try { localStorage.setItem('rm200_mdeck', $('mdeck').value); } catch(e){}
   matRefresh(); toast('이제 ' + deckSay($('mdeck').value) + ' 찾습니다'); };
 $('phdeck').onchange = () => { try { localStorage.setItem('rm200_phdeck', $('phdeck').value); } catch(e){}
-  if (PHLAST) pickAt(...PHLAST); toast('사진 색을 ' + deckSay($('phdeck').value) + ' 찾습니다'); };
+  if (PHMODE === 'A') phaDraw(); else if (PHLAST) pickAt(...PHLAST); toast('사진 색을 ' + deckSay($('phdeck').value) + ' 찾습니다'); };
 
 // ---------------------------------------------------------------- Ver 0.58: 무엇을 재나요? (재질 약 200가지 → 맞는 견본책 순서)
 let MATS = null, MAT = null, LASTSHOW = null;
@@ -1081,7 +1088,7 @@ async function ptDetail(x){
 $('pgrid').onclick = e => { const t = e.target.closest('.t'); if (!t) return; const x = PT.get(norm(t.dataset.n)); if (x) ptDetail(x); };
 document.querySelector('nav button[data-t=find]').addEventListener('click', () => deckInit().catch(() => {}));
 // 사진에서 색 고르기 — Ver 0.58: 흰 A4 종이로 카메라·불빛 색을 바로잡음 (두 장 또는 한 장에 같이)
-let PHMODE = 2, PHW2 = null, PHW1 = null, PHTAP = 's', PHLAST = null;
+let PHMODE = 'A', PHW2 = null, PHW1 = null, PHTAP = 's', PHLAST = null;
 const s2l = v => { v /= 255; return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92; };
 function lin2lab(R, G, B){
   let x = (R*0.4124 + G*0.3576 + B*0.1805) / 0.95047, y = R*0.2126 + G*0.7152 + B*0.0722, z = (R*0.0193 + G*0.1192 + B*0.9505) / 1.08883;
@@ -1111,8 +1118,10 @@ function whiteSay(w){
 }
 function loadImg(f, cb){ const img = new Image(); img.onload = () => { cb(img); URL.revokeObjectURL(img.src); }; img.onerror = () => toast('사진을 열지 못했습니다'); img.src = URL.createObjectURL(f); }
 function phMode(m){
-  PHMODE = m; $('pm2').classList.toggle('on', m === 2); $('pm1').classList.toggle('on', m === 1);
-  $('ph2').classList.toggle('hidden', m !== 2); $('ph1').classList.toggle('hidden', m !== 1);
+  PHMODE = m; $('pm2').classList.toggle('on', m === 2); $('pm1').classList.toggle('on', m === 1); $('pmA').classList.toggle('on', m === 'A');
+  $('ph2').classList.toggle('hidden', m !== 2); $('ph1').classList.toggle('hidden', m !== 1); $('phA').classList.toggle('hidden', m !== 'A');
+  $('pflab').classList.toggle('hidden', m === 'A'); $('pavg').classList.toggle('hidden', m !== 'A'); $('ppick').classList.toggle('hidden', m === 'A'); $('pmulti').classList.toggle('hidden', m === 'A');
+  if (m === 'A'){ phaDraw(); return; }
   $('pflab').firstChild.textContent = m === 2 ? '② 본판 사진 고르기' : '사진 고르기 (흰 종이 + 본판)';
   if (PHLAST) pickAt(...PHLAST);
 }
@@ -1141,7 +1150,7 @@ $('gcopy').onclick = async () => { const t = GUIDE[GMODE]; try { navigator.clipb
 $('gsend').onclick = async () => { const t = GUIDE[GMODE]; try { navigator.clipboard.writeText(t).catch(() => {}); } catch(e){} if (window.RMAPP){ RMAPP.copy(t); return RMAPP.share('kakao', t); }
   if (navigator.share){ try { await navigator.share({title: '색 확인용 사진 찍는 법', text: t}); return; } catch(e){} }
   if (IS_ANDROID) location.href = 'intent://send#Intent;scheme=kakaolink;package=com.kakao.talk;end'; else toast('안내를 복사했습니다. 보낼 곳에 붙여 넣으십시오'); };
-$('pm2').onclick = () => phMode(2); $('pm1').onclick = () => phMode(1);
+$('pm2').onclick = () => phMode(2); $('pm1').onclick = () => phMode(1); $('pmA').onclick = () => phMode('A');
 function phTap(t){ PHTAP = t; $('ptw').classList.toggle('on', t === 'w'); $('pts').classList.toggle('on', t === 's'); }
 $('ptw').onclick = () => { phTap('w'); toast('사진 속 흰 종이를 누르십시오'); }; $('pts').onclick = () => phTap('s');
 $('pfw').onchange = () => {
@@ -1165,6 +1174,7 @@ $('pfile').onchange = () => {
 };
 $('pcv').onclick = e => {
   const c = $('pcv'), r = c.getBoundingClientRect(), x = (e.clientX - r.left) * c.width / r.width, y = (e.clientY - r.top) * c.height / r.height;
+  if (PHMODE === 'A') return phaTap(x / c.width, y / c.height);
   if (PHMODE === 1 && PHTAP === 'w'){
     PHW1 = areaLin(c.getContext('2d'), x, y, Math.max(4, Math.round(c.width / 40)), c.width, c.height);
     const m = $('pmark2'); m.style.left = (x * r.width / c.width) + 'px'; m.style.top = (y * r.height / c.height) + 'px'; m.style.display = 'block';
@@ -1216,6 +1226,113 @@ async function phMulti(files){
   $('phall').onclick = () => cmAdd(out.map(o => ({name: '사진 ' + o.name, lab: o.lab})), '사진');
   $('pmulti').querySelectorAll('.row.tap').forEach(r => r.onclick = () => phShow(files[+r.dataset.i]));
 }
+
+// ---------------------------------------------------------------- Ver 0.90: 같은 견본을 여러 장(5장·10장… 원하는 만큼) 찍어 평균
+// 사진마다: 흰 종이 자리(w)와 잴 곳(s)을 사진 크기에 대한 비율(0~1)로 기억 → 흰 종이로 바로잡은 Lab → 쓰는 사진만 Lab 평균
+// 자리 정하기: 사용자가 고친 자리가 있으면 다음 사진에도 그 비율 그대로, 없으면 저절로(가장 밝고 고른 무채색 칸 = 흰 종이, 가운데 = 잴 곳)
+let PHA = [], PHAI = 0, PHAT = '', PHAPOS = null, PHAAVG = null;
+function phaCanvas(img){
+  const c = document.createElement('canvas'), k = Math.min(1, 800 / Math.max(img.width, img.height));
+  c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c;
+}
+function phaAutoWhite(c){
+  const g = c.getContext('2d'), W = c.width, H = c.height, n = 12, cw = W / n, ch = H / n;
+  const d = g.getImageData(0, 0, W, H).data; let best = null;
+  for (let gy = 0; gy < n; gy++) for (let gx = 0; gx < n; gx++){
+    let R = 0, G = 0, B = 0, Q = 0, k = 0, clip = 0;
+    const x0 = Math.floor(gx * cw + cw * .2), x1 = Math.floor((gx + 1) * cw - cw * .2), y0 = Math.floor(gy * ch + ch * .2), y1 = Math.floor((gy + 1) * ch - ch * .2);
+    for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2){ const i = (y * W + x) * 4, v = (d[i] + d[i+1] + d[i+2]) / 3; R += d[i]; G += d[i+1]; B += d[i+2]; Q += v * v; k++; if (d[i] >= 250 || d[i+1] >= 250 || d[i+2] >= 250) clip++; }
+    if (!k) continue;
+    R /= k; G /= k; B /= k; const m = (R + G + B) / 3, sd = Math.sqrt(Math.max(0, Q / k - m * m)), chroma = Math.max(R, G, B) - Math.min(R, G, B);
+    const score = m - chroma * 1.5 - sd * 2 - (clip / k > .5 ? 60 : 0);
+    if (!best || score > best.score) best = {score, x: (gx + .5) / n, y: (gy + .5) / n};
+  }
+  return best ? [best.x, best.y] : [.15, .15];
+}
+function phaCalc(p){
+  const c = p.c, W = c.width, H = c.height, ctx = c.getContext('2d');
+  const w = areaLin(ctx, p.w[0] * W, p.w[1] * H, Math.max(4, Math.round(Math.min(W, H) / 30)), W, H);
+  const s = areaLin(ctx, p.s[0] * W, p.s[1] * H, Math.max(3, Math.round(Math.min(W, H) / 40)), W, H);
+  const tgt = lab2lin(...PAPER);
+  p.raw = lin2lab(...s.lin); p.wsay = whiteSay(w);
+  p.lab = lin2lab(...s.lin.map((v, i) => Math.min(1, v * tgt[i] / Math.max(w.lin[i], 1e-4))));
+}
+async function phaAdd(files){
+  files = [...files]; if (!files.length) return;
+  for (let i = 0; i < files.length; i++){
+    $('pavg').innerHTML = `<div class="msg">지금 하는 일: 견본 사진 ${files.length}장 읽기 · ${i + 1}번째 <div style="height:8px;background:#e3e9f3;border-radius:4px;margin-top:4px"><i style="display:block;height:8px;border-radius:4px;background:#1e6fd9;width:${Math.round((i + 1) / files.length * 100)}%"></i></div> ${Math.round((i + 1) / files.length * 100)}%</div>`;
+    const img = await new Promise(res => { const im = new Image(); im.onload = () => { res(im); URL.revokeObjectURL(im.src); }; im.onerror = () => res(null); im.src = URL.createObjectURL(files[i]); });
+    if (!img){ toast((files[i].name || '사진') + ' 을(를) 열지 못해 건너뜁니다'); continue; }
+    const c = phaCanvas(img);
+    const p = {c, name: files[i].name || ('사진 ' + (PHA.length + 1)), use: true, out: false, man: false};
+    p.w = PHAPOS ? PHAPOS.w.slice() : phaAutoWhite(c); p.s = PHAPOS ? PHAPOS.s.slice() : [.5, .5];
+    phaCalc(p); PHA.push(p);
+  }
+  PHAI = PHA.length - 1; phaShow(); phaDraw();
+  toast(`견본 사진 ${PHA.length}장으로 평균을 냅니다. 사진의 ▢(흰 종이)·○(잴 곳) 자리가 맞는지 보십시오`);
+}
+function phaShow(){
+  const p = PHA[PHAI]; if (!p){ $('pwrap').classList.add('hidden'); return; }
+  const c = $('pcv'); c.width = p.c.width; c.height = p.c.height; c.getContext('2d').drawImage(p.c, 0, 0);
+  $('pwrap').classList.remove('hidden');
+  requestAnimationFrame(() => { const r = c.getBoundingClientRect();
+    const m1 = $('pmark'), m2 = $('pmark2');
+    m1.style.left = p.s[0] * r.width + 'px'; m1.style.top = p.s[1] * r.height + 'px'; m1.style.display = 'block';
+    m2.style.left = p.w[0] * r.width + 'px'; m2.style.top = p.w[1] * r.height + 'px'; m2.style.display = 'block'; });
+}
+function phaTapMode(t){ PHAT = t; $('pAw').classList.toggle('on', t === 'w'); $('pAs').classList.toggle('on', t === 's');
+  if (t) toast(t === 'w' ? '사진 속 흰 종이를 누르십시오 (고친 자리는 다음에 더하는 사진에도 씁니다)' : '사진 속 잴 곳(견본)을 누르십시오 (고친 자리는 다음에 더하는 사진에도 씁니다)'); }
+function phaTap(fx, fy){
+  const p = PHA[PHAI]; if (!p) return;
+  const t = PHAT || 's'; p[t] = [fx, fy]; p.man = true; PHAPOS = {w: p.w.slice(), s: p.s.slice()};
+  phaCalc(p); phaShow(); phaDraw();
+  toast(t === 'w' ? '흰 종이 자리를 고쳤습니다. ' + p.wsay[0] : `${PHAI + 1}번째 사진의 잴 곳을 고쳤습니다. 평균을 다시 냈습니다`);
+  if (t === 'w') phaTapMode('s'); else phaTapMode('');
+}
+$('pAw').onclick = () => phaTapMode(PHAT === 'w' ? '' : 'w');
+$('pAs').onclick = () => phaTapMode(PHAT === 's' ? '' : 's');
+$('pAclr').onclick = () => { if (!PHA.length) return; if (!confirm(`넣은 견본 사진 ${PHA.length}장을 모두 뺄까요? (사진 파일은 그대로 남습니다)`)) return; PHA = []; PHAI = 0; PHAPOS = null; PHAAVG = null; phaShow(); phaDraw(); };
+$('pAcam').onchange = () => { const f = $('pAcam').files; phaAdd(f).finally(() => $('pAcam').value = ''); };
+$('pAfile').onchange = () => { const f = $('pAfile').files; phaAdd(f).finally(() => $('pAfile').value = ''); };
+function phaMean(L){ const m = [0, 0, 0]; L.forEach(p => p.lab.forEach((v, i) => m[i] += v / L.length)); return m.map(v => Math.round(v * 100) / 100); }
+async function phaDraw(){
+  const box = $('pavg');
+  if (!PHA.length){ PHAAVG = null; box.innerHTML = '<div class="msg">아직 견본 사진이 없습니다. [📷 한 장 찍어 더하기]를 여러 번 누르거나 [🖼 사진 여러 장 고르기]로 한꺼번에 넣으십시오. 5장 이상을 권합니다.</div>'; return; }
+  // 튀는 사진 저절로 빼기: 사용자가 직접 넣고 뺀 것은 그대로 둠
+  let use = PHA.filter(p => p.use || p.out);
+  if (use.length >= 3){
+    const m0 = phaMean(use), ds = use.map(p => de2000(...m0, ...p.lab)), med = [...ds].sort((a, b) => a - b)[ds.length >> 1];
+    use.forEach((p, i) => { if (p.keep) return; const bad = ds[i] > Math.max(3, med * 2.5); p.out = bad; p.use = !bad; });
+  } else use.forEach(p => { if (!p.keep){ p.out = false; p.use = true; } });
+  const U = PHA.filter(p => p.use);
+  if (!U.length){ box.innerHTML = '<div class="msg err">평균에 쓸 사진이 없습니다. 아래 목록에서 사진을 체크하십시오.</div>' + phaList(null); phaWire(); return; }
+  const avg = phaMean(U); PHAAVG = avg;
+  const ds = U.map(p => de2000(...avg, ...p.lab)), spread = ds.reduce((a, b) => a + b, 0) / ds.length, mx = Math.max(...ds);
+  const trust = U.length < 3 ? ['사진이 적습니다. 5장 이상 찍으면 더 정확합니다', '#b26a00'] : spread <= 1 ? ['사진끼리 거의 같습니다 — 믿을 만합니다', '#2e7d32'] : spread <= 2.5 ? ['사진끼리 조금 다릅니다 — 보통', '#1e6fd9'] : ['사진끼리 차이가 큽니다 — 불빛을 고르게 해서 더 찍어 보십시오', '#c62828'];
+  await pantone(); await matLoad();
+  const keys = deckKeys($('phdeck').value, null);
+  box.innerHTML = `<div class="row"><span class="c" style="background:${lab2rgb(...avg)}"></span><div><b>견본 사진 ${U.length}장 평균</b>${PHA.length > U.length ? ` (${PHA.length}장 중 ${PHA.length - U.length}장 뺌)` : ''}${MAT ? ' · 재질 ' + esc(MAT.n) : ''}<div class="dim">흰 종이로 장마다 바로잡은 뒤 평균 · 평균에서 떨어진 정도 평균 ΔE ${spread.toFixed(2)} (가장 먼 사진 ${mx.toFixed(2)})</div><div style="color:${trust[1]};font-weight:700">${trust[0]}</div></div><small>L ${avg[0].toFixed(1)}<br>a ${avg[1].toFixed(1)} b ${avg[2].toFixed(1)}</small></div>`
+    + await rankHTML(avg, keys, 5, 'phdeck')
+    + `<button class="sub" id="pAadd">평균 색을 이색 묶음${CMSEL ? ' "' + esc(CMSEL) + '"' : ''}에 시료로 넣기 (사진 ${U.length}장 평균)</button>`
+    + phaList(avg)
+    + '<div class="note" style="margin-top:8px">사진을 누르면 위에 크게 보여 줍니다. ▢ 흰 종이·○ 잴 곳 자리가 틀렸으면 [흰 종이 자리 고치기]/[잴 곳 고치기]를 누른 뒤 사진을 누르십시오. 체크를 풀면 그 사진은 평균에서 뺍니다. 사진은 기계보다 오차가 큽니다. 1~5순위 칩을 실제 견본책에서 꺼내 대 보고 고르십시오.</div>';
+  rankWire(box); phaWire();
+  $('pAadd').onclick = () => cmAdd([{name: `사진 ${U.length}장 평균`, lab: avg}], '사진');
+}
+function phaList(avg){
+  return `<h4 style="margin:12px 0 4px">넣은 견본 사진 ${PHA.length}장</h4>` + PHA.map((p, i) => {
+    const de = avg ? de2000(...avg, ...p.lab) : null;
+    return `<div class="row tap${i === PHAI ? ' on' : ''}" data-pa="${i}" style="${i === PHAI ? 'background:#eef4ff;' : ''}"><input type="checkbox" data-pu="${i}" ${p.use ? 'checked' : ''} style="width:22px;height:22px;flex:none"><span class="no">${i + 1}</span><span class="c" style="background:${lab2rgb(...p.lab)}"></span><div>${esc(p.name)}<div class="dim">L ${p.lab[0].toFixed(1)} a ${p.lab[1].toFixed(1)} b ${p.lab[2].toFixed(1)}${p.wsay[1] ? ' · ⚠ ' + esc(p.wsay[0]) : ''}${p.out ? ' · <b style="color:#c62828">혼자 튀어 평균에서 뺌</b>' : ''}</div></div><small>${de != null ? 'ΔE ' + de.toFixed(2) + '<br>평균에서' : ''}</small><button class="sub" data-pd="${i}" style="flex:none;width:auto;margin:0;padding:6px 10px">빼기</button></div>`;
+  }).join('');
+}
+function phaWire(){
+  const box = $('pavg');
+  box.querySelectorAll('[data-pa]').forEach(r => r.onclick = e => { if (e.target.closest('[data-pu],[data-pd]')) return; PHAI = +r.dataset.pa; phaShow(); phaDraw(); $('pwrap').scrollIntoView({behavior: 'smooth', block: 'center'}); });
+  box.querySelectorAll('[data-pu]').forEach(b => b.onchange = () => { const p = PHA[+b.dataset.pu]; p.use = b.checked; p.out = false; p.keep = true; phaDraw(); });
+  box.querySelectorAll('[data-pd]').forEach(b => b.onclick = () => { const i = +b.dataset.pd; PHA.splice(i, 1); PHAI = Math.min(PHAI, PHA.length - 1); if (PHAI < 0) PHAI = 0; phaShow(); phaDraw(); toast(`${i + 1}번째 사진을 뺐습니다`); });
+}
+phMode('A');
 function phShow(f){
   PHNAME = f.name || '';
   loadImg(f, img => {
@@ -2480,7 +2597,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
   };
 })();
 
-TIP5.init({"key": "rm200", "tips": [["#quit", "프로그램을 마칩니다. 측정 기록은 그대로 남습니다."], ["[data-t=cm]", "이색 관리: 납품한 데코타일 색이 원본과 얼마나 다른지(ΔE) 재고 합격·불합격을 봅니다. 아무 견본이나 원본으로 정할 수 있습니다."], ["[data-t=meas]", "컬러 찾기: 기계로 잰 색과 가장 가까운 팬톤 색을 1~5위로 찾습니다. 견본책을 고르지 않으면 모든 견본책에서 찾습니다."], ["[data-t=photo]", "사진으로 찾기: A4 흰 종이와 함께 찍은 사진으로 색을 찾습니다. 찍는 방법 안내가 나옵니다."], ["[data-t=find]", "팬톤 색: 팬톤 번호나 이름으로 색을 찾아봅니다."], ["[data-t=log]", "함께 본 기록: PC와 모바일 폰에서 잰 기록을 함께 봅니다."], ["[data-t=pal]", "내 팔레트: 모아 둔 색 목록입니다."], ["[data-t=dev]", "기계: RM200 측색계 연결, 기계 정보와 팬덱 목록 읽기입니다."], ["#go", "RM200 측색계를 블루투스(또는 USB)로 연결합니다. 기계를 켜 두세요."], ["#bread", "기계 안에 저장된 측정 기록을 읽어 옵니다."], ["#cmcopy", "이색 관리 표를 복사합니다. 엑셀이나 카카오톡에 붙여넣으면 표로 들어갑니다."], ["#matmic", "재질을 말로 고릅니다. 숫자는 어떻게 말해도 알아듣고, 들은 말은 고칠 수 있습니다."], ["⟳ 업데이트", "지금 바로 새 판이 있는지 확인합니다. 새 판이 있으면 ① 새 판 받기 N% → ② 설치 N% 로 바꾸고, 없으면 \"최신판입니다\"라고 알려 드립니다.\n단추를 누르지 않아도 켤 때 저절로 확인해 묻지 않고 바꿉니다. 넣어 둔 기록은 그대로 남습니다."], ["⟳", "지금 바로 새 판이 있는지 확인합니다. 새 판이 있으면 ① 새 판 받기 N% → ② 설치 N% 로 바꾸고, 없으면 \"최신판입니다\"라고 알려 드립니다.\n단추를 누르지 않아도 켤 때 저절로 확인해 묻지 않고 바꿉니다. 넣어 둔 기록은 그대로 남습니다."], ["📌", "바탕화면(모바일 폰은 홈 화면) 바로가기를 만듭니다.\n누르면 \"설치하시겠습니까?\"를 묻고, 이어서 네 가지를 체크로 고릅니다:\n· 컴퓨터(모바일 폰) 켤 때 같이 시작\n· 시작 화면 고정\n· 작업 표시줄(홈 화면 아래 줄) 고정\n· 바탕화면(홈 화면) 바로가기\n이미 만들었으면 \"새 아이콘으로 바꾸시겠습니까?\"를 묻습니다."], ["바탕화면 바로가기", "바탕화면(모바일 폰은 홈 화면) 바로가기를 만듭니다.\n누르면 \"설치하시겠습니까?\"를 묻고, 이어서 네 가지를 체크로 고릅니다:\n· 컴퓨터(모바일 폰) 켤 때 같이 시작\n· 시작 화면 고정\n· 작업 표시줄(홈 화면 아래 줄) 고정\n· 바탕화면(홈 화면) 바로가기\n이미 만들었으면 \"새 아이콘으로 바꾸시겠습니까?\"를 묻습니다."], ["주소 나눠 주기", "이 프로그램 주소를 다른 사람에게 보냅니다: 주소 복사, 카카오톡, 플로우, 문자, QR, 다른 앱."], ["주소 복사", "이 프로그램 주소를 복사합니다. 카카오톡·문자·메일 어디든 붙여넣기(PC는 Ctrl+V, 모바일 폰은 길게 눌러 붙여넣기) 하면 됩니다."], ["카카오톡", "주소를 저절로 복사하고, 이미 로그인된 카카오톡을 엽니다. 보낼 대화방에서 붙여넣기만 하면 됩니다. 새로 로그인하지 않습니다."], ["플로우", "주소를 저절로 복사하고, 이미 로그인된 플로우를 엽니다. 보낼 곳에 붙여넣기만 하면 됩니다."], ["문자", "주소가 들어간 문자 보내기 화면을 엽니다. 받는 사람만 고르면 됩니다. PC에서는 \"휴대폰과 연결\" 앱으로 엽니다."], ["QR", "이 프로그램 주소를 QR 그림으로 크게 보여 줍니다. 다른 사람이 모바일 폰 카메라로 비추면 바로 열립니다."], ["다른 앱", "모바일 폰의 나눠 주기 창을 열어 메일·밴드 등 다른 앱으로 주소를 보냅니다."]]});
+TIP5.init({"key": "rm200", "tips": [["#quit", "프로그램을 마칩니다. 측정 기록은 그대로 남습니다."], ["[data-t=cm]", "이색 관리: 납품한 데코타일 색이 원본과 얼마나 다른지(ΔE) 재고 합격·불합격을 봅니다. 아무 견본이나 원본으로 정할 수 있습니다."], ["[data-t=meas]", "컬러 찾기: 기계로 잰 색과 가장 가까운 팬톤 색을 1~5위로 찾습니다. 견본책을 고르지 않으면 모든 견본책에서 찾습니다."], ["[data-t=photo]", "사진으로 찾기: A4 흰 종이와 함께 찍은 사진으로 색을 찾습니다. 찍는 방법 안내가 나옵니다."], ["#pmA", "여러 장 평균 (권장): 같은 견본을 불빛·자리를 바꿔 가며 원하는 만큼(5장·10장…) 찍으면, 장마다 흰 A4 종이로 색을 바로잡은 뒤 평균을 내 팬톤을 찾습니다. 혼자 튀는 사진은 저절로 뺍니다."], ["#pAw", "흰 종이 자리 고치기: 누른 뒤 사진 속 흰 A4 종이를 누르면 그 자리로 흰색을 다시 읽습니다. 고친 자리는 다음에 더하는 사진에도 그대로 씁니다."], ["#pAs", "잴 곳 고치기: 누른 뒤 사진 속 견본(잴 곳)을 누르면 그 자리 색으로 다시 평균을 냅니다. 고친 자리는 다음에 더하는 사진에도 그대로 씁니다."], ["#pAclr", "넣은 견본 사진을 모두 뺍니다(사진 파일은 지우지 않습니다). 새 견본을 잴 때 누르십시오."], ["[data-t=find]", "팬톤 색: 팬톤 번호나 이름으로 색을 찾아봅니다."], ["[data-t=log]", "함께 본 기록: PC와 모바일 폰에서 잰 기록을 함께 봅니다."], ["[data-t=pal]", "내 팔레트: 모아 둔 색 목록입니다."], ["[data-t=dev]", "기계: RM200 측색계 연결, 기계 정보와 팬덱 목록 읽기입니다."], ["#go", "RM200 측색계를 블루투스(또는 USB)로 연결합니다. 기계를 켜 두세요."], ["#bread", "기계 안에 저장된 측정 기록을 읽어 옵니다."], ["#cmcopy", "이색 관리 표를 복사합니다. 엑셀이나 카카오톡에 붙여넣으면 표로 들어갑니다."], ["#matmic", "재질을 말로 고릅니다. 숫자는 어떻게 말해도 알아듣고, 들은 말은 고칠 수 있습니다."], ["⟳ 업데이트", "지금 바로 새 판이 있는지 확인합니다. 새 판이 있으면 ① 새 판 받기 N% → ② 설치 N% 로 바꾸고, 없으면 \"최신판입니다\"라고 알려 드립니다.\n단추를 누르지 않아도 켤 때 저절로 확인해 묻지 않고 바꿉니다. 넣어 둔 기록은 그대로 남습니다."], ["⟳", "지금 바로 새 판이 있는지 확인합니다. 새 판이 있으면 ① 새 판 받기 N% → ② 설치 N% 로 바꾸고, 없으면 \"최신판입니다\"라고 알려 드립니다.\n단추를 누르지 않아도 켤 때 저절로 확인해 묻지 않고 바꿉니다. 넣어 둔 기록은 그대로 남습니다."], ["📌", "바탕화면(모바일 폰은 홈 화면) 바로가기를 만듭니다.\n누르면 \"설치하시겠습니까?\"를 묻고, 이어서 네 가지를 체크로 고릅니다:\n· 컴퓨터(모바일 폰) 켤 때 같이 시작\n· 시작 화면 고정\n· 작업 표시줄(홈 화면 아래 줄) 고정\n· 바탕화면(홈 화면) 바로가기\n이미 만들었으면 \"새 아이콘으로 바꾸시겠습니까?\"를 묻습니다."], ["바탕화면 바로가기", "바탕화면(모바일 폰은 홈 화면) 바로가기를 만듭니다.\n누르면 \"설치하시겠습니까?\"를 묻고, 이어서 네 가지를 체크로 고릅니다:\n· 컴퓨터(모바일 폰) 켤 때 같이 시작\n· 시작 화면 고정\n· 작업 표시줄(홈 화면 아래 줄) 고정\n· 바탕화면(홈 화면) 바로가기\n이미 만들었으면 \"새 아이콘으로 바꾸시겠습니까?\"를 묻습니다."], ["주소 나눠 주기", "이 프로그램 주소를 다른 사람에게 보냅니다: 주소 복사, 카카오톡, 플로우, 문자, QR, 다른 앱."], ["주소 복사", "이 프로그램 주소를 복사합니다. 카카오톡·문자·메일 어디든 붙여넣기(PC는 Ctrl+V, 모바일 폰은 길게 눌러 붙여넣기) 하면 됩니다."], ["카카오톡", "주소를 저절로 복사하고, 이미 로그인된 카카오톡을 엽니다. 보낼 대화방에서 붙여넣기만 하면 됩니다. 새로 로그인하지 않습니다."], ["플로우", "주소를 저절로 복사하고, 이미 로그인된 플로우를 엽니다. 보낼 곳에 붙여넣기만 하면 됩니다."], ["문자", "주소가 들어간 문자 보내기 화면을 엽니다. 받는 사람만 고르면 됩니다. PC에서는 \"휴대폰과 연결\" 앱으로 엽니다."], ["QR", "이 프로그램 주소를 QR 그림으로 크게 보여 줍니다. 다른 사람이 모바일 폰 카메라로 비추면 바로 열립니다."], ["다른 앱", "모바일 폰의 나눠 주기 창을 열어 메일·밴드 등 다른 앱으로 주소를 보냅니다."]]});
 
 /* Ver 0.77 관리자 비밀번호 (지침 43·44) */
 ADMLOCK.init({name:'RM200 측색계 앱',ns:'rm',toast:(t)=>toast(t),get:()=>{try{return JSON.parse(localStorage.getItem('rm_adm')||'null')}catch(e){return null}},put:v=>{v?localStorage.setItem('rm_adm',JSON.stringify(v)):localStorage.removeItem('rm_adm')}});
