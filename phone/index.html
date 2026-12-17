@@ -85,6 +85,13 @@ footer{max-width:640px;margin:0 auto;padding:0 16px 28px}
 .share{display:flex;flex-wrap:wrap;gap:8px}
 .share button{flex:1 1 30%;padding:11px 6px;font-size:14px;font-weight:700;color:#fff}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;display:none;z-index:20;max-width:90%}
+#fullc{position:fixed;inset:0;z-index:99990;display:none;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#fullc .fi{position:absolute;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));padding:12px 14px;border-radius:12px;font-size:15px;line-height:1.5;transition:opacity .4s}
+#fullc .fi b{font-size:20px}
+#fullc .fx{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;padding:10px 16px;border-radius:22px;font-size:16px;font-weight:700;border:0;transition:opacity .4s}
+#fullc .fn{position:absolute;top:50%;transform:translateY(-50%);padding:18px 12px;border-radius:12px;font-size:22px;font-weight:700;border:0;transition:opacity .4s}
+#fullc.hideui .fi,#fullc.hideui .fx,#fullc.hideui .fn{opacity:0;pointer-events:none}
+.sw.full{cursor:zoom-in;position:relative}.sw.full::after{content:'⛶ 누르면 화면 가득';position:absolute;right:8px;bottom:6px;font-size:12px;background:rgba(0,0,0,.45);color:#fff;padding:2px 8px;border-radius:10px}
 #sheet{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:flex-end;justify-content:center;z-index:15}
 #sheet .in{background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:20px 18px 26px}
 #sheet label{display:flex;gap:10px;align-items:center;font-size:16px;padding:9px 0}
@@ -376,6 +383,7 @@ footer{max-width:640px;margin:0 auto;padding:0 16px 28px}
   </div>
 </div>
 <div id="pdet" class="pdet hidden"></div>
+<div id="fullc"><div class="fi"></div><button class="fn" data-fd="-1" style="left:8px">◀</button><button class="fn" data-fd="1" style="right:8px">▶</button><button class="fx">✕ 닫기</button></div>
 <div id="toast"></div>
 <script>
 /* 공통 관리자 잠금 (대표님 프로젝트 지침 43·44, 2026-12-09)
@@ -790,7 +798,7 @@ root.ADMLOCK=A;
 })();
 
 'use strict';
-const VER = '0.90';  // 0.90 사진으로 찾기: 같은 견본을 원하는 만큼(5장·10장…) 찍어 흰 종이로 장마다 바로잡은 뒤 평균 (PC판·웹판·앱판) · 0.89 버전 표기를 'Ver 0.89'처럼 (V 대문자·er 소문자·한 칸 띄움) · 0.88 새 판이 있으면 오른쪽 위 [⟳ 업데이트] 단추가 빨강·노랑으로 깜빡임 (PC판·웹판·앱판) · 0.87 프로그램 잠금을 연 뒤 업데이트를 한 번 또는 연달아 눌러도 비밀번호 다시 묻지 않음 (10분 통행증) · 0.86 모든 칸 넓은 글자(전각)→보통 글자, 한글 입력기 조합 중에는 칸을 고쳐 쓰지 않음 · 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
+const VER = '0.91';  // 0.91 찾은 팬톤색을 누르면 화면 가득 크게 띄워 물건에 대 보기 (PC판·웹판·앱판) · 0.90 사진으로 찾기: 같은 견본을 원하는 만큼(5장·10장…) 찍어 흰 종이로 장마다 바로잡은 뒤 평균 (PC판·웹판·앱판) · 0.89 버전 표기를 'Ver 0.89'처럼 (V 대문자·er 소문자·한 칸 띄움) · 0.88 새 판이 있으면 오른쪽 위 [⟳ 업데이트] 단추가 빨강·노랑으로 깜빡임 (PC판·웹판·앱판) · 0.87 프로그램 잠금을 연 뒤 업데이트를 한 번 또는 연달아 눌러도 비밀번호 다시 묻지 않음 (10분 통행증) · 0.86 모든 칸 넓은 글자(전각)→보통 글자, 한글 입력기 조합 중에는 칸을 고쳐 쓰지 않음 · 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
 const VID = 0x0765, PID = 0x6001;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1078,15 +1086,77 @@ async function ptDetail(x){
   const items = palItems(await palettes());
   const own = items.map(y => ({...y, de: de2000(...x.lab, ...y.lab)})).sort((a, b) => a.de - b.de).slice(0, 5);
   const sim = ptNear(x.lab, 6).filter(y => y.name !== x.name).slice(0, 5);
-  $('pdet').innerHTML = `<div class="sw" style="height:110px;background:${lab2rgb(...x.lab)}"></div><div class="code">PANTONE ${esc(x.name)}</div><div class="dim">${esc(x.deck)} · L ${x.lab[0]} a ${x.lab[1]} b ${x.lab[2]}</div>`
+  FULLLIST = [x, ...sim];
+  $('pdet').innerHTML = `<div class="sw full" data-fi="0" style="height:110px;background:${lab2rgb(...x.lab)}"></div><div class="code">PANTONE ${esc(x.name)}</div><div class="dim">${esc(x.deck)} · L ${x.lab[0]} a ${x.lab[1]} b ${x.lab[2]}</div>`
     + (own.length ? '<h4 style="margin-top:12px">우리 물건 중 가까운 것</h4>' + own.map(y => `<div class="row"><span class="c" style="background:${lab2rgb(...y.lab)}"></span>${esc(y.name)}<small>ΔE ${y.de.toFixed(2)}<br>${esc(y.pal)}</small></div>`).join('') : '')
-    + '<h4 style="margin-top:12px">비슷한 팬톤색</h4>' + sim.map(y => `<div class="row"><span class="c" style="background:${lab2rgb(...y.lab)}"></span>PANTONE ${esc(y.name)}<small>ΔE ${y.de.toFixed(2)}<br>${esc(y.deck)}</small></div>`).join('')
-    + '<button class="sub" id="pdetx">닫기</button>';
+    + '<h4 style="margin-top:12px">비슷한 팬톤색 <span class="dim" style="font-weight:400;font-size:13px">(누르면 화면 가득)</span></h4>' + sim.map((y, i) => `<div class="row tap" data-fi="${i + 1}"><span class="c" style="background:${lab2rgb(...y.lab)}"></span>PANTONE ${esc(y.name)}<small>ΔE ${y.de.toFixed(2)}<br>${esc(y.deck)}</small></div>`).join('')
+    + '<button class="big" id="pdetfull" style="margin-top:10px">⛶ 화면 가득 보기 (물건에 대 보기)</button><button class="sub" id="pdetx">닫기</button>';
   $('pdet').classList.remove('hidden');
+  $('pdet').querySelectorAll('[data-fi]').forEach(e => e.onclick = () => fullOpen(+e.dataset.fi));
+  $('pdetfull').onclick = () => fullOpen(0);
   $('pdetx').onclick = () => $('pdet').classList.add('hidden');
 }
 $('pgrid').onclick = e => { const t = e.target.closest('.t'); if (!t) return; const x = PT.get(norm(t.dataset.n)); if (x) ptDetail(x); };
 document.querySelector('nav button[data-t=find]').addEventListener('click', () => deckInit().catch(() => {}));
+
+// ---------------------------------------------------------------- Ver 0.91: 팬톤색 화면 가득 보기 (모바일 폰을 물건에 대 보기)
+// 여는 법: 색 자세히 창의 큰 색 칸·[⛶ 화면 가득 보기]·비슷한 팬톤색 줄 누르기, 견본책 칸·순위 칸 두 번 누르기
+// 한 번 누르면 글자 숨기기/보이기, 두 번 누르거나 ✕·뒤로 가기로 닫기, ◀ ▶ 로 다음 색
+let FULLLIST = [], FULLI = 0, FULLWL = null, FULLT = null, FULLTAP = 0;
+function fullDraw(){
+  const x = FULLLIST[FULLI]; if (!x) return;
+  const fc = $('fullc'), rgb = lab2rgb(...x.lab), dark = x.lab[0] > 60, fg = dark ? '#111' : '#fff', bg = dark ? 'rgba(255,255,255,.72)' : 'rgba(0,0,0,.5)';
+  fc.style.background = rgb;
+  const fi = fc.querySelector('.fi'); fi.style.color = fg; fi.style.background = bg;
+  fi.innerHTML = `<b>PANTONE ${esc(x.name)}</b>${FULLLIST.length > 1 ? `  <span style="opacity:.8">(${FULLI + 1}/${FULLLIST.length})</span>` : ''}<br>${esc(x.deck || '')} · L ${(+x.lab[0]).toFixed(1)} a ${(+x.lab[1]).toFixed(1)} b ${(+x.lab[2]).toFixed(1)}${x.de != null && FULLI ? ` · 처음 색과 ΔE ${(+x.de).toFixed(2)}` : ''}`
+    + `<div style="font-size:13px;margin-top:4px;opacity:.85">화면 밝기를 가장 밝게 하면 더 비슷합니다. 모바일 폰 화면 색은 실제 견본 칩과 조금 다를 수 있으니 참고로 보십시오. 한 번 누르면 글자 숨기기, 두 번 누르거나 ✕·뒤로 가기로 닫기.</div>`;
+  fc.querySelectorAll('.fx,.fn').forEach(b => { b.style.color = fg; b.style.background = bg; });
+  fc.querySelectorAll('.fn').forEach(b => b.style.display = FULLLIST.length > 1 ? '' : 'none');
+  fullUi(true);
+}
+function fullUi(show){ const fc = $('fullc'); fc.classList.toggle('hideui', !show); clearTimeout(FULLT); if (show) FULLT = setTimeout(() => fc.classList.add('hideui'), 5000); }
+function fullOpen(i, list){
+  if (list) FULLLIST = list; FULLI = Math.max(0, Math.min(i || 0, FULLLIST.length - 1)); if (!FULLLIST[FULLI]) return;
+  const fc = $('fullc'), was = fc.style.display === 'block';
+  fc.style.display = 'block'; fullDraw();
+  if (was) return;
+  try { history.pushState({fullc: 1}, ''); } catch(e){}
+  if (window.RMAPP && RMAPP.bright) { try { RMAPP.bright(true); } catch(e){} }
+  else { try { const r = fc.requestFullscreen || fc.webkitRequestFullscreen; if (r) { const pr = r.call(fc); if (pr && pr.catch) pr.catch(() => {}); } } catch(e){} }
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => FULLWL = w).catch(() => {}); } catch(e){}
+}
+function fullClose(fromPop){
+  const fc = $('fullc'); if (fc.style.display !== 'block') return;
+  fc.style.display = 'none'; clearTimeout(FULLT);
+  if (window.RMAPP && RMAPP.bright) { try { RMAPP.bright(false); } catch(e){} }
+  try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen(); } catch(e){}
+  try { if (FULLWL) FULLWL.release(); } catch(e){} FULLWL = null;
+  if (!fromPop) { try { if (history.state && history.state.fullc) history.back(); } catch(e){} }
+}
+window.addEventListener('popstate', () => fullClose(true));
+$('fullc').addEventListener('click', e => {
+  if (e.target.closest('.fx')) return fullClose();
+  const n = e.target.closest('.fn'); if (n){ FULLI = (FULLI + +n.dataset.fd + FULLLIST.length) % FULLLIST.length; fullDraw(); return; }
+  const now = Date.now();
+  if (now - FULLTAP < 350){ FULLTAP = 0; return fullClose(); }
+  FULLTAP = now; const hid = $('fullc').classList.contains('hideui'); setTimeout(() => { if (FULLTAP === now) fullUi(hid); }, 360);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('fullc').style.display === 'block') fullClose(); });
+// 견본책 칸·순위 칸·번호 찾기 줄: 한 번 누르면 원래대로, 두 번 누르면 화면 가득
+function fullListFrom(el){
+  const box = el.parentElement, els = box ? [...box.querySelectorAll(':scope > [data-n]')].filter(e => e.dataset.n) : [el];
+  const L = els.map(e => PT && PT.get(norm(e.dataset.n))).filter(Boolean), me = PT && PT.get(norm(el.dataset.n));
+  if (!me) return [[], 0];
+  return L.includes(me) ? [L, L.indexOf(me)] : [[me], 0];
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('#pgrid .t[data-n], .tap[data-n]');
+  if (!t || !t.dataset.n || t.closest('#fullc')) return;
+  if (t._pass){ t._pass = false; return; }
+  e.stopPropagation(); e.preventDefault();
+  if (t._fx){ clearTimeout(t._fx); t._fx = null; const [L, i] = fullListFrom(t); if (L.length) fullOpen(i, L); else toast('이 색은 팬톤 자료에 없어 화면 가득 볼 수 없습니다'); return; }
+  t._fx = setTimeout(() => { t._fx = null; t._pass = true; t.click(); }, 330);
+}, true);
 // 사진에서 색 고르기 — Ver 0.58: 흰 A4 종이로 카메라·불빛 색을 바로잡음 (두 장 또는 한 장에 같이)
 let PHMODE = 'A', PHW2 = null, PHW1 = null, PHTAP = 's', PHLAST = null;
 const s2l = v => { v /= 255; return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92; };
@@ -2597,7 +2667,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
   };
 })();
 
-TIP5.init({"key": "rm200", "tips": [["#quit", "프로그램을 마칩니다. 측정 기록은 그대로 남습니다."], ["[data-t=cm]", "이색 관리: 납품한 데코타일 색이 원본과 얼마나 다른지(ΔE) 재고 합격·불합격을 봅니다. 아무 견본이나 원본으로 정할 수 있습니다."], ["[data-t=meas]", "컬러 찾기: 기계로 잰 색과 가장 가까운 팬톤 색을 1~5위로 찾습니다. 견본책을 고르지 않으면 모든 견본책에서 찾습니다."], ["[data-t=photo]", "사진으로 찾기: A4 흰 종이와 함께 찍은 사진으로 색을 찾습니다. 찍는 방법 안내가 나옵니다."], ["#pmA", "여러 장 평균 (권장): 같은 견본을 불빛·자리를 바꿔 가며 원하는 만큼(5장·10장…) 찍으면, 장마다 흰 A4 종이로 색을 바로잡은 뒤 평균을 내 팬톤을 찾습니다. 혼자 튀는 사진은 저절로 뺍니다."], ["#pAw", "흰 종이 자리 고치기: 누른 뒤 사진 속 흰 A4 종이를 누르면 그 자리로 흰색을 다시 읽습니다. 고친 자리는 다음에 더하는 사진에도 그대로 씁니다."], ["#pAs", "잴 곳 고치기: 누른 뒤 사진 속 견본(잴 곳)을 누르면 그 자리 색으로 다시 평균을 냅니다. 고친 자리는 다음에 더하는 사진에도 그대로 씁니다."], ["#pAclr", "넣은 견본 사진을 모두 뺍니다(사진 파일은 지우지 않습니다). 새 견본을 잴 때 누르십시오."], ["[data-t=find]", "팬톤 색: 팬톤 번호나 이름으로 색을 찾아봅니다."], ["[data-t=log]", "함께 본 기록: PC와 모바일 폰에서 잰 기록을 함께 봅니다."], ["[data-t=pal]", "내 팔레트: 모아 둔 색 목록입니다."], ["[data-t=dev]", "기계: RM200 측색계 연결, 기계 정보와 팬덱 목록 읽기입니다."], ["#go", "RM200 측색계를 블루투스(또는 USB)로 연결합니다. 기계를 켜 두세요."], ["#bread", "기계 안에 저장된 측정 기록을 읽어 옵니다."], ["#cmcopy", "이색 관리 표를 복사합니다. 엑셀이나 카카오톡에 붙여넣으면 표로 들어갑니다."], ["#matmic", "재질을 말로 고릅니다. 숫자는 어떻게 말해도 알아듣고, 들은 말은 고칠 수 있습니다."], ["⟳ 업데이트", "지금 바로 새 판이 있는지 확인합니다. 새 판이 있으면 ① 새 판 받기 N% → ② 설치 N% 로 바꾸고, 없으면 \"최신판입니다\"라고 알려 드립니다.\n단추를 누르지 않아도 켤 때 저절로 확인해 묻지 않고 바꿉니다. 넣어 둔 기록은 그대로 남습니다."], ["⟳", "지금 바로 새 판이 있는지 확인합니다. 새 판이 있으면 ① 새 판 받기 N% → ② 설치 N% 로 바꾸고, 없으면 \"최신판입니다\"라고 알려 드립니다.\n단추를 누르지 않아도 켤 때 저절로 확인해 묻지 않고 바꿉니다. 넣어 둔 기록은 그대로 남습니다."], ["📌", "바탕화면(모바일 폰은 홈 화면) 바로가기를 만듭니다.\n누르면 \"설치하시겠습니까?\"를 묻고, 이어서 네 가지를 체크로 고릅니다:\n· 컴퓨터(모바일 폰) 켤 때 같이 시작\n· 시작 화면 고정\n· 작업 표시줄(홈 화면 아래 줄) 고정\n· 바탕화면(홈 화면) 바로가기\n이미 만들었으면 \"새 아이콘으로 바꾸시겠습니까?\"를 묻습니다."], ["바탕화면 바로가기", "바탕화면(모바일 폰은 홈 화면) 바로가기를 만듭니다.\n누르면 \"설치하시겠습니까?\"를 묻고, 이어서 네 가지를 체크로 고릅니다:\n· 컴퓨터(모바일 폰) 켤 때 같이 시작\n· 시작 화면 고정\n· 작업 표시줄(홈 화면 아래 줄) 고정\n· 바탕화면(홈 화면) 바로가기\n이미 만들었으면 \"새 아이콘으로 바꾸시겠습니까?\"를 묻습니다."], ["주소 나눠 주기", "이 프로그램 주소를 다른 사람에게 보냅니다: 주소 복사, 카카오톡, 플로우, 문자, QR, 다른 앱."], ["주소 복사", "이 프로그램 주소를 복사합니다. 카카오톡·문자·메일 어디든 붙여넣기(PC는 Ctrl+V, 모바일 폰은 길게 눌러 붙여넣기) 하면 됩니다."], ["카카오톡", "주소를 저절로 복사하고, 이미 로그인된 카카오톡을 엽니다. 보낼 대화방에서 붙여넣기만 하면 됩니다. 새로 로그인하지 않습니다."], ["플로우", "주소를 저절로 복사하고, 이미 로그인된 플로우를 엽니다. 보낼 곳에 붙여넣기만 하면 됩니다."], ["문자", "주소가 들어간 문자 보내기 화면을 엽니다. 받는 사람만 고르면 됩니다. PC에서는 \"휴대폰과 연결\" 앱으로 엽니다."], ["QR", "이 프로그램 주소를 QR 그림으로 크게 보여 줍니다. 다른 사람이 모바일 폰 카메라로 비추면 바로 열립니다."], ["다른 앱", "모바일 폰의 나눠 주기 창을 열어 메일·밴드 등 다른 앱으로 주소를 보냅니다."]]});
+TIP5.init({"key": "rm200", "tips": [["#quit", "프로그램을 마칩니다. 측정 기록은 그대로 남습니다."], ["[data-t=cm]", "이색 관리: 납품한 데코타일 색이 원본과 얼마나 다른지(ΔE) 재고 합격·불합격을 봅니다. 아무 견본이나 원본으로 정할 수 있습니다."], ["[data-t=meas]", "컬러 찾기: 기계로 잰 색과 가장 가까운 팬톤 색을 1~5위로 찾습니다. 견본책을 고르지 않으면 모든 견본책에서 찾습니다."], ["[data-t=photo]", "사진으로 찾기: A4 흰 종이와 함께 찍은 사진으로 색을 찾습니다. 찍는 방법 안내가 나옵니다."], ["#pmA", "여러 장 평균 (권장): 같은 견본을 불빛·자리를 바꿔 가며 원하는 만큼(5장·10장…) 찍으면, 장마다 흰 A4 종이로 색을 바로잡은 뒤 평균을 내 팬톤을 찾습니다. 혼자 튀는 사진은 저절로 뺍니다."], ["#pAw", "흰 종이 자리 고치기: 누른 뒤 사진 속 흰 A4 종이를 누르면 그 자리로 흰색을 다시 읽습니다. 고친 자리는 다음에 더하는 사진에도 그대로 씁니다."], ["#pAs", "잴 곳 고치기: 누른 뒤 사진 속 견본(잴 곳)을 누르면 그 자리 색으로 다시 평균을 냅니다. 고친 자리는 다음에 더하는 사진에도 그대로 씁니다."], ["#pAclr", "넣은 견본 사진을 모두 뺍니다(사진 파일은 지우지 않습니다). 새 견본을 잴 때 누르십시오."], ["#pdetfull", "이 팬톤색을 모바일 폰 화면 가득 크게 띄웁니다. 화면 밝기를 가장 밝게 한 뒤 물건 옆에 대 보십시오. 한 번 누르면 글자 숨기기, 두 번 누르거나 ✕·뒤로 가기로 닫습니다. ◀ ▶ 로 비슷한 색으로 넘깁니다."], ["#pgrid", "색 칸을 한 번 누르면 자세히(비슷한 팬톤색), 두 번 빨리 누르면 그 색을 화면 가득 크게 띄웁니다."], ["[data-t=find]", "팬톤 색: 팬톤 번호나 이름으로 색을 찾아봅니다."], ["[data-t=log]", "함께 본 기록: PC와 모바일 폰에서 잰 기록을 함께 봅니다."], ["[data-t=pal]", "내 팔레트: 모아 둔 색 목록입니다."], ["[data-t=dev]", "기계: RM200 측색계 연결, 기계 정보와 팬덱 목록 읽기입니다."], ["#go", "RM200 측색계를 블루투스(또는 USB)로 연결합니다. 기계를 켜 두세요."], ["#bread", "기계 안에 저장된 측정 기록을 읽어 옵니다."], ["#cmcopy", "이색 관리 표를 복사합니다. 엑셀이나 카카오톡에 붙여넣으면 표로 들어갑니다."], ["#matmic", "재질을 말로 고릅니다. 숫자는 어떻게 말해도 알아듣고, 들은 말은 고칠 수 있습니다."], ["⟳ 업데이트", "지금 바로 새 판이 있는지 확인합니다. 새 판이 있으면 ① 새 판 받기 N% → ② 설치 N% 로 바꾸고, 없으면 \"최신판입니다\"라고 알려 드립니다.\n단추를 누르지 않아도 켤 때 저절로 확인해 묻지 않고 바꿉니다. 넣어 둔 기록은 그대로 남습니다."], ["⟳", "지금 바로 새 판이 있는지 확인합니다. 새 판이 있으면 ① 새 판 받기 N% → ② 설치 N% 로 바꾸고, 없으면 \"최신판입니다\"라고 알려 드립니다.\n단추를 누르지 않아도 켤 때 저절로 확인해 묻지 않고 바꿉니다. 넣어 둔 기록은 그대로 남습니다."], ["📌", "바탕화면(모바일 폰은 홈 화면) 바로가기를 만듭니다.\n누르면 \"설치하시겠습니까?\"를 묻고, 이어서 네 가지를 체크로 고릅니다:\n· 컴퓨터(모바일 폰) 켤 때 같이 시작\n· 시작 화면 고정\n· 작업 표시줄(홈 화면 아래 줄) 고정\n· 바탕화면(홈 화면) 바로가기\n이미 만들었으면 \"새 아이콘으로 바꾸시겠습니까?\"를 묻습니다."], ["바탕화면 바로가기", "바탕화면(모바일 폰은 홈 화면) 바로가기를 만듭니다.\n누르면 \"설치하시겠습니까?\"를 묻고, 이어서 네 가지를 체크로 고릅니다:\n· 컴퓨터(모바일 폰) 켤 때 같이 시작\n· 시작 화면 고정\n· 작업 표시줄(홈 화면 아래 줄) 고정\n· 바탕화면(홈 화면) 바로가기\n이미 만들었으면 \"새 아이콘으로 바꾸시겠습니까?\"를 묻습니다."], ["주소 나눠 주기", "이 프로그램 주소를 다른 사람에게 보냅니다: 주소 복사, 카카오톡, 플로우, 문자, QR, 다른 앱."], ["주소 복사", "이 프로그램 주소를 복사합니다. 카카오톡·문자·메일 어디든 붙여넣기(PC는 Ctrl+V, 모바일 폰은 길게 눌러 붙여넣기) 하면 됩니다."], ["카카오톡", "주소를 저절로 복사하고, 이미 로그인된 카카오톡을 엽니다. 보낼 대화방에서 붙여넣기만 하면 됩니다. 새로 로그인하지 않습니다."], ["플로우", "주소를 저절로 복사하고, 이미 로그인된 플로우를 엽니다. 보낼 곳에 붙여넣기만 하면 됩니다."], ["문자", "주소가 들어간 문자 보내기 화면을 엽니다. 받는 사람만 고르면 됩니다. PC에서는 \"휴대폰과 연결\" 앱으로 엽니다."], ["QR", "이 프로그램 주소를 QR 그림으로 크게 보여 줍니다. 다른 사람이 모바일 폰 카메라로 비추면 바로 열립니다."], ["다른 앱", "모바일 폰의 나눠 주기 창을 열어 메일·밴드 등 다른 앱으로 주소를 보냅니다."]]});
 
 /* Ver 0.77 관리자 비밀번호 (지침 43·44) */
 ADMLOCK.init({name:'RM200 측색계 앱',ns:'rm',toast:(t)=>toast(t),get:()=>{try{return JSON.parse(localStorage.getItem('rm_adm')||'null')}catch(e){return null}},put:v=>{v?localStorage.setItem('rm_adm',JSON.stringify(v)):localStorage.removeItem('rm_adm')}});

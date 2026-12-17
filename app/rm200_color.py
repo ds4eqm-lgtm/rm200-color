@@ -5606,7 +5606,10 @@ class AdvisorApp(tk.Tk):
         self.pt_sel_var = tk.StringVar(value="색 칸을 누르면\n여기에 자세히 나옵니다")
         tk.Label(side, textvariable=self.pt_sel_var, bg='#f4f6fa', justify=tk.LEFT, anchor='w',
                  font=('맑은 고딕', 10), wraplength=240).pack(fill=tk.X, padx=10)
-        for txt, cmd in (("기준색으로 넣기", lambda: self._pt_put('ref')),
+        self.pt_big.bind('<Button-1>', lambda e: self._pt_full())
+        self.pt_big.configure(cursor='hand2')
+        for txt, cmd in (("⛶ 화면 가득 보기 (물건에 대 보기)", lambda: self._pt_full()),
+                         ("기준색으로 넣기", lambda: self._pt_put('ref')),
                          ("비교색으로 넣기", lambda: self._pt_put('smp')),
                          ("내 팔레트에 넣기", self._pt_to_palette)):
             ttk.Button(side, text=txt, command=cmd).pack(fill=tk.X, padx=10, pady=3)
@@ -5677,6 +5680,7 @@ class AdvisorApp(tk.Tk):
                               font=('맑은 고딕', 8, 'bold'),
                               fill='#000' if col[1] > 55 else '#fff', tags=(tag,))
             c.tag_bind(tag, '<Button-1>', lambda e, i=i: self._pt_pick(i))
+            c.tag_bind(tag, '<Double-1>', lambda e, i=i: self._pt_full(i))   # Ver 0.91: 두 번 누르면 화면 가득
         rows = (len(self.pt_items) + cols - 1) // cols
         c.configure(scrollregion=(0, 0, W, self.SW_GAP + rows * (self.SW_H + 22 + self.SW_GAP)))
 
@@ -5704,6 +5708,50 @@ class AdvisorApp(tk.Tk):
             self.pt_big.create_rectangle(0, 0, 242, 152, fill=rgb, outline='')
         self.pt_sel_var.set(txt)
         self._pt_layout()
+
+    def _pt_full(self, i=None):
+        """Ver 0.91: 팬톤색을 화면 가득 띄움. 한 번 누르면 글자 숨기기/보이기, 두 번 누르거나 Esc·[✕ 닫기]로 닫기, ←·→ 로 이웃 색."""
+        items = self.pt_items or []
+        if i is None:
+            i = next((k for k, (c, _) in enumerate(items) if c is self.pt_sel), None)
+        if i is None or not (0 <= i < len(items)):
+            messagebox.showinfo("팬톤 색 보기", "먼저 색 칸을 누르십시오.")
+            return
+        top = tk.Toplevel(self)
+        top.geometry(f"{self.winfo_screenwidth()}x{self.winfo_screenheight()}+0+0")
+        try:
+            top.attributes('-fullscreen', True)
+        except Exception:
+            pass
+        top.configure(cursor='hand2')
+        st = {'i': i, 'show': True}
+        cv = tk.Canvas(top, highlightthickness=0); cv.pack(fill=tk.BOTH, expand=True)
+
+        def draw():
+            col, d = items[st['i']]
+            rgb = '#%02x%02x%02x' % lab_to_rgb(col[1], col[2], col[3])
+            cv.delete('all'); cv.configure(bg=rgb)
+            if st['show']:
+                fg = '#111' if col[1] > 60 else '#fff'
+                W, H = cv.winfo_width(), cv.winfo_height()
+                cv.create_text(24, H - 24, anchor='sw', fill=fg, font=('맑은 고딕', 13),
+                               text=f"{col[0]}   ({st['i'] + 1}/{len(items)})\n{d['ko']} · L {col[1]:.1f}  a {col[2]:.1f}  b {col[3]:.1f}\n"
+                                    "한 번 누르면 글자 숨기기 · 두 번 누르거나 Esc·[✕ 닫기]로 닫기 · ←·→ 이웃 색 · 화면 색은 모니터에 따라 조금 다릅니다")
+                cv.create_text(W - 24, 24, anchor='ne', fill=fg, font=('맑은 고딕', 14, 'bold'), text="✕ 닫기", tags=('x',))
+                cv.tag_bind('x', '<Button-1>', lambda e: top.destroy())
+
+        def tog(e=None):
+            st['show'] = not st['show']; draw()
+
+        def mv(k):
+            st['i'] = (st['i'] + k) % len(items); draw()
+        cv.bind('<Configure>', lambda e: draw())
+        cv.bind('<Button-1>', lambda e: top.after(250, lambda: top.winfo_exists() and not st.get('dbl') and tog()) if not cv.find_withtag('current') or 'x' not in cv.gettags('current') else None)
+        cv.bind('<Double-1>', lambda e: (st.update(dbl=True), top.destroy()))
+        top.bind('<Escape>', lambda e: top.destroy())
+        top.bind('<Left>', lambda e: mv(-1)); top.bind('<Right>', lambda e: mv(1))
+        top.focus_force()
+        draw()
 
     def _pt_put(self, side):
         if not self.pt_sel:
