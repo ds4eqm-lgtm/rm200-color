@@ -1,12 +1,12 @@
 {
- "ver": "0.92",
+ "ver": "0.93",
  "files": {
   "admlock_tk.py": "6bede72fa62d82df51deac0bfb102da75869281d3a3bb21ac5bcf2fed0f87fb3",
   "hist_py.py": "2f4c40d01a2ecac039422d69647f51451802ba96d19f56f75f6fa9feb129bcb3",
   "make_shortcut.py": "f8bfe70f0ebaedc0a7c784fafc580a42ec0d826f45f339a5b589e4b0a3439223",
-  "materials.json": "9c74d1bc0a57426ebc7a72194da2b6410871ba052d038e187a596fe41771b86f",
+  "materials.json": "7dfd93983054b44b81a1094e37c44e886fd477c4e5cb7ec0827649547a05cc49",
   "pantone_fandecks.json": "4e7059ebef090795cfd2b323d264d95d1dc20501604776493657ee27bb2d5e0a",
-  "rm200_color.py": "649464417045825cf3f2e82970c6b70908cd9886ee52218d21c104ad0d63d2de",
+  "rm200_color.py": "da6a669711ba706737131b73ecac7b4fcd2ca520af3c58fee842936bcffc5a8e",
   "rm200_safe.py": "933a48f4ae7d2f243f80046fcf59f89f021338b50bdc0f7e420f30ea9475d429",
   "rm200_sync.py": "4754f6cf96f53b0b015ea72609fabaeacd647833423d2103e18115c2d96a5f47",
   "rm200_update.py": "57394f50cb117f40bc1cc58f4f69107f02fb06d1ad749ec9bfcba4c2016b6279",
@@ -16,5 +16,5 @@
   "xrite_sync.py": "8c26c218704ef012744c4aebdacfa62f4d0f02e35125aeac7a8b08c28a5461c2"
  },
  "full": false,
- "note": "갤러리에서 길게 눌러 여러 장을 한꺼번에 넣기, 앱에서 카메라 바로 열기 (PC판·웹판·앱판)"
+ "note": "조광페인트 CKB Ver.2 칩 쌓기 + 잴 때 조광 번호 1~5위 (PC판·웹판·앱판)"
 }

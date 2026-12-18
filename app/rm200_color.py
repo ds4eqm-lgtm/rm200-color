@@ -3754,6 +3754,9 @@ class AdvisorApp(tk.Tk):
         ttk.Button(dkr, textvariable=mv, command=lambda: self._mat_window()).pack(side=tk.LEFT, padx=4)
         cb.bind('<<ComboboxSelected>>', lambda e: self._deck_changed())
         w['deck_cb'] = cb
+        # Ver 0.93: 조광페인트 CKB Ver.2 칩 쌓기
+        tk.Button(dkr, text="조광 CKB 칩으로 넣기", command=lambda s=side: self._ckb_add_side(s), relief=tk.FLAT, padx=8,
+                  font=('맑은 고딕', 9, 'bold'), bg='#c62828', fg='white', cursor='hand2').pack(side=tk.LEFT, padx=4)
 
         list_frame = ttk.LabelFrame(frame, text="측정값 목록", padding=4)
         list_frame.pack(fill=tk.BOTH, expand=True, pady=5)
@@ -7320,7 +7323,9 @@ class AdvisorApp(tk.Tk):
             if h2:
                 more.append(f"{k if not k.startswith('pal:') else k[4:]} 1순위 {h2[0][1]} ΔE {h2[0][0]:.2f}")
         head = (f"재질 {mat['n']} → " if mat else "") + self._deck_label(dk)
-        w['pt_var'].set(head + "\n" + "\n".join(lines) + ("\n다음 견본책: " + " / ".join(more) if more else "") + "\n누르면 가까운 순서 40색")
+        ck = self._ckb_rank(L, a, b, 5) if ('pal:' + self.CKB) not in keys[:1] else []
+        ckl = ("\n조광 CKB: " + " / ".join(f"{i + 1}위 {nm} ΔE {d:.2f}" for i, (d, nm, _k, _l) in enumerate(ck))) if ck else ''
+        w['pt_var'].set(head + "\n" + "\n".join(lines) + ("\n다음 견본책: " + " / ".join(more) if more else "") + ckl + "\n누르면 가까운 순서 40색")
 
     # ---- Ver 0.20: 우리 물건(내 팔레트)에서 가장 비슷한 색 찾기 ----
     def _find_own(self, side):
@@ -7467,6 +7472,60 @@ class AdvisorApp(tk.Tk):
             return sc[:n]
         return [(dE, c[0].replace('PANTONE® ', ''), d.get('ko', ''), (c[1], c[2], c[3]))
                 for dE, c, d in self._nearest_pantone(L, a, b, n, key)]
+
+    # ---- Ver 0.93: 조광페인트 CKB Ver.2 (직접 잰 칩, 공용 내 팔레트 "조광페인트 CKB Ver.2", 이름 "CKB0162 · 6.8Y 9.4/1.2") ----
+    CKB = '조광페인트 CKB Ver.2'
+
+    def _ckb_items(self):
+        return [(e['name'], tuple(e['lab'])) for k in self.palettes if k == self.CKB or k.startswith(self.CKB + '/')
+                for e in self.palettes[k].get('entries', [])]
+
+    def _ckb_rank(self, L, a, b, n=5):
+        return sorted(((de2000(L, a, b, *lab), nm, self.CKB, lab) for nm, lab in self._ckb_items()), key=lambda x: x[0])[:n]
+
+    def _ckb_rows(self, L, a, b):
+        ck = self._ckb_rank(L, a, b, 5)
+        if not ck:
+            return []
+        rows = [(f"\n조광페인트 CKB Ver.2 (직접 잰 칩 {len(self._ckb_items())}개 중)\n", 'h')]
+        for i, (dE, nm, _k, _l) in enumerate(ck):
+            rows.append((f"  {i + 1}위  {nm}  ΔE {dE:.2f}\n",))
+        return rows
+
+    @staticmethod
+    def _ckb_norm(t):
+        d = re.sub(r'\D', '', str(t or ''))
+        return ('CKB' + d[-4:].zfill(4)) if d else ''
+
+    def _ckb_add_side(self, side):
+        ms = self.state_data[side]['measurements']
+        if not ms:
+            messagebox.showinfo("조광 CKB", f"{'기준색' if side == 'ref' else '비교색'}에서 칩을 먼저 [측정]하거나 [가져오기] 하십시오.")
+            return
+        lab = tuple(round(sum(m[i] for m in ms) / len(ms), 2) for i in range(3))
+        self._ckb_save(lab)
+
+    def _ckb_save(self, lab):
+        nx = getattr(self, '_ckb_next', '')
+        no = simpledialog.askstring("조광 CKB 칩으로 넣기", "칩 번호 (예: CKB0162 또는 162):", initialvalue=nx, parent=self)
+        no = self._ckb_norm(no)
+        if not no:
+            return
+        mun = (simpledialog.askstring("조광 CKB 칩으로 넣기", f"{no} 먼셀 (칩에 적힌 것, 없으면 비워 두고 확인) 예: 6.8Y 9.4/1.2:", parent=self) or '').strip()
+        p = self.palettes.setdefault(self.CKB, {'entries': []})
+        old = [e for e in p['entries'] if e['name'].split(' · ')[0] == no]
+        if old and not messagebox.askyesno("조광 CKB", f"{no} 은(는) 이미 쌓여 있습니다 (예전 색과 차이 ΔE {de2000(*old[0]['lab'], *lab):.2f}).\n새로 잰 색으로 바꿀까요?"):
+            return
+        p['entries'] = [e for e in p['entries'] if e['name'].split(' · ')[0] != no]
+        p['entries'].append({'name': f"{no} · {' '.join(mun.split())}" if mun else no, 'lab': tuple(lab)})
+        p['entries'].sort(key=lambda e: e['name'])
+        self._save_palettes()
+        try:
+            self._refresh_palette_list()
+        except Exception:
+            pass
+        self._ckb_next = 'CKB' + str(int(no[3:]) + 1).zfill(4)
+        self._set_status(f"조광 {no} 넣음 (L {lab[0]:.1f} a {lab[1]:.1f} b {lab[2]:.1f}) · 쌓인 칩 {len(self._ckb_items())}개 · 다음 {self._ckb_next}. 모바일 폰에도 곧 보입니다")
 
     def _deck_label(self, k):
         if not k:
@@ -7998,6 +8057,8 @@ class AdvisorApp(tk.Tk):
         if it and it.get('master'):
             dE = de2000(*it['master'], L, a, b)
             rows.append((f"\n이색 묶음 '{it['name']}' 원본과 ΔE {dE:.2f} → {self._cm_verdict(dE, it)}\n", 'h'))
+        if ('pal:' + self.CKB) not in self._deck_keys(self._ph_deck.get())[:3]:
+            rows += self._ckb_rows(L, a, b)
         rows.append(("\n목록에서 사진을 고르면 왼쪽에 크게 보입니다. 자리가 틀렸으면 [잴 곳 고치기]·[흰 종이 누르기] 뒤 사진을 누르십시오. [이 색을 이색 묶음에 넣기]는 평균 색을 넣습니다.",))
         self._ph_text('', rows)
 
@@ -8030,6 +8091,8 @@ class AdvisorApp(tk.Tk):
         if it and it.get('master'):
             dE = de2000(*it['master'], L, a, b)
             rows.append((f"\n이색 묶음 '{it['name']}' 원본과 ΔE {dE:.2f} → {self._cm_verdict(dE, it)}\n", 'h'))
+        if ('pal:' + self.CKB) not in self._deck_keys(self._ph_deck.get())[:3]:
+            rows += self._ckb_rows(L, a, b)
         rows.append(("\n사진은 기계보다 오차가 큽니다(보통 ΔE 3~6). 고른 칩을 실제 견본책에서 꺼내 대 보십시오.",))
         self._ph_text('', rows)
 

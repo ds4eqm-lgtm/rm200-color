@@ -270,6 +270,15 @@ footer{max-width:640px;margin:0 auto;padding:0 16px 28px}
     <div id="more" style="margin-top:10px"></div>
     <div id="own" style="margin-top:12px"></div>
   </div>
+  <div class="card" id="ckbcard"><h4 style="margin:0 0 6px">조광페인트 CKB Ver.2 칩 쌓기 <span class="pill" id="ckbn"></span></h4>
+    <p class="note" style="margin:0 0 8px">조광페인트는 색 수치를 공개하지 않습니다. 견본책 칩을 RM200으로 재고 칩 번호를 넣으면 PC·모바일 폰에 함께 쌓이고, 그다음부터 무엇을 재든 쌓인 칩 가운데 가까운 조광 번호 1~5위가 팬톤과 함께 나옵니다.</p>
+    <div style="display:flex;gap:6px"><input type="text" id="ckbno" placeholder="칩 번호 예: CKB0162 또는 162" autocomplete="off" style="flex:1;font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px"><button class="sub" id="ckbmic" style="flex:none;width:auto;margin:0;padding:0 14px">🎤</button></div>
+    <input type="text" id="ckbmun" placeholder="먼셀 (칩에 적힌 것, 없어도 됨) 예: 6.8Y 9.4/1.2" autocomplete="off" style="width:100%;margin-top:6px;font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px">
+    <div style="margin-top:6px"><span class="dim">넣을 색 (가장 최근에 잰 것부터)</span><select id="ckbsrc" style="width:100%;font:inherit;font-size:15px;padding:10px;border:1px solid var(--line);border-radius:10px;margin-top:4px"></select></div>
+    <button class="big" id="ckbadd" style="margin-top:8px;background:#c62828">이 색을 조광 칩으로 넣기</button>
+    <div class="msg" id="ckbmsg" style="margin-top:6px">칩을 기계로 잰 뒤 위 [기계 기록 읽기](또는 [다시 켜고 읽기])를 누르면 잰 색이 "넣을 색"에 나옵니다. 칩을 번호 차례로 재 두면 먼저 잰 색부터 골라지고, 넣을 때마다 칩 번호가 하나 올라가며 그다음에 잰 색이 저절로 골라집니다.</div>
+    <details style="margin-top:6px"><summary class="dim">쌓인 조광 칩 보기</summary><div id="ckblist"></div></details>
+  </div>
 </section>
 <!-- 함께 본 기록 -->
 <section id="t-log" class="hidden">
@@ -798,7 +807,7 @@ root.ADMLOCK=A;
 })();
 
 'use strict';
-const VER = '0.92';  // 0.92 갤러리에서 길게 눌러 여러 장을 한꺼번에 넣기, 앱에서 카메라 바로 열기 (PC판·웹판·앱판) · 0.91 찾은 팬톤색을 누르면 화면 가득 크게 띄워 물건에 대 보기 (PC판·웹판·앱판) · 0.90 사진으로 찾기: 같은 견본을 원하는 만큼(5장·10장…) 찍어 흰 종이로 장마다 바로잡은 뒤 평균 (PC판·웹판·앱판) · 0.89 버전 표기를 'Ver 0.89'처럼 (V 대문자·er 소문자·한 칸 띄움) · 0.88 새 판이 있으면 오른쪽 위 [⟳ 업데이트] 단추가 빨강·노랑으로 깜빡임 (PC판·웹판·앱판) · 0.87 프로그램 잠금을 연 뒤 업데이트를 한 번 또는 연달아 눌러도 비밀번호 다시 묻지 않음 (10분 통행증) · 0.86 모든 칸 넓은 글자(전각)→보통 글자, 한글 입력기 조합 중에는 칸을 고쳐 쓰지 않음 · 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
+const VER = '0.93';  // 0.93 조광페인트 CKB Ver.2 칩 쌓기 + 잴 때 조광 번호 1~5위 (PC판·웹판·앱판) · 0.92 갤러리에서 길게 눌러 여러 장을 한꺼번에 넣기, 앱에서 카메라 바로 열기 (PC판·웹판·앱판) · 0.91 찾은 팬톤색을 누르면 화면 가득 크게 띄워 물건에 대 보기 (PC판·웹판·앱판) · 0.90 사진으로 찾기: 같은 견본을 원하는 만큼(5장·10장…) 찍어 흰 종이로 장마다 바로잡은 뒤 평균 (PC판·웹판·앱판) · 0.89 버전 표기를 'Ver 0.89'처럼 (V 대문자·er 소문자·한 칸 띄움) · 0.88 새 판이 있으면 오른쪽 위 [⟳ 업데이트] 단추가 빨강·노랑으로 깜빡임 (PC판·웹판·앱판) · 0.87 프로그램 잠금을 연 뒤 업데이트를 한 번 또는 연달아 눌러도 비밀번호 다시 묻지 않음 (10분 통행증) · 0.86 모든 칸 넓은 글자(전각)→보통 글자, 한글 입력기 조합 중에는 칸을 고쳐 쓰지 않음 · 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
 const VID = 0x0765, PID = 0x6001;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -920,7 +929,7 @@ function deckOpts(){
   const m = new Map(); for (const x of PTL || []) m.set(x.deck, (m.get(x.deck) || 0) + 1);
   const ownOf = k => (MATS && MATS.own || []).filter(o => o.k === k).map(o => o.ko).join(', ');
   const pb = ownPalBooks();
-  return '<option value="">재질에 맞춰 찾기 (재질을 안 고르면 모든 견본책)</option><option value="@own">내가 가진 견본책 8권에서만</option><option value="@all">모든 견본책 (11권)</option>'
+  return '<option value="">재질에 맞춰 찾기 (재질을 안 고르면 모든 견본책)</option><option value="@own">내가 가진 견본책 9권에서만 (조광 CKB 포함)</option><option value="@all">모든 견본책 (11권)</option>'
     + '<optgroup label="한 권에서만">' + [...m].map(([k, n]) => `<option value="${esc(k)}">${esc(k)} (${n}색)${ownOf(k) ? ' ★ ' + esc(ownOf(k)) : ''}</option>`).join('')
     + pb.map(k => `<option value="${esc(k)}">${esc(k.slice(4))} (직접 잰 칩)</option>`).join('') + '</optgroup>';
 }
@@ -1018,7 +1027,7 @@ function matHeard(alts, byBtn){
   for (const a of alts) for (const t of matVariants(a)){ const h = matFind(t); if (h.length){ $('matq').value = t; matHits(h); matSet(h[0]); return; } }
   const t0 = alts[0] || ''; $('matq').value = matVariants(t0).pop(); matHits([]); toast(`"${t0}" 은(는) 목록에 없습니다. 위 들은 말을 고쳐 [들은 말 적용]을 누르거나 아래 [종류별로 모두 보기]에서 골라 주십시오`);
 }
-window.__rmspeech = t => { if (t) matHeard(String(t).split('\n')); else toast('말을 알아듣지 못했습니다. 다시 눌러 말씀하십시오'); };
+window.__rmspeech = t => { if (SPK === 'ckb'){ if (t) ckbHeard(String(t).split('\n')); else { SPK = ''; toast('말을 알아듣지 못했습니다. 다시 눌러 말씀하십시오'); } return; } if (t) matHeard(String(t).split('\n')); else toast('말을 알아듣지 못했습니다. 다시 눌러 말씀하십시오'); };
 $('matmic').onclick = () => {
   if (window.RMAPP && RMAPP.listen){ try { RMAPP.listen(); return; } catch(e){} }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1074,6 +1083,7 @@ async function rankHTML(lab, keys, n, sel){
     j++;
   }
   if (sel && $(sel) && $(sel).value) h += `<div class="mchips"><button data-dk="" data-sel="${sel}">모든 견본책에서 다시 보기</button></div>`;
+  if (!keys.includes('pal:' + CKB)) h += ckbRankHTML(lab, 5);   // Ver 0.93: 조광 칩 1~5위 늘 같이
   return h || '<div class="dim">찾을 견본책에 색이 없습니다</div>';
 }
 function rankWire(box){
@@ -1108,7 +1118,7 @@ function fullDraw(){
   const fc = $('fullc'), rgb = lab2rgb(...x.lab), dark = x.lab[0] > 60, fg = dark ? '#111' : '#fff', bg = dark ? 'rgba(255,255,255,.72)' : 'rgba(0,0,0,.5)';
   fc.style.background = rgb;
   const fi = fc.querySelector('.fi'); fi.style.color = fg; fi.style.background = bg;
-  fi.innerHTML = `<b>PANTONE ${esc(x.name)}</b>${FULLLIST.length > 1 ? `  <span style="opacity:.8">(${FULLI + 1}/${FULLLIST.length})</span>` : ''}<br>${esc(x.deck || '')} · L ${(+x.lab[0]).toFixed(1)} a ${(+x.lab[1]).toFixed(1)} b ${(+x.lab[2]).toFixed(1)}${x.de != null && FULLI ? ` · 처음 색과 ΔE ${(+x.de).toFixed(2)}` : ''}`
+  fi.innerHTML = `<b>${x.deck === '조광페인트 CKB Ver.2' ? '조광 ' : 'PANTONE '}${esc(x.name)}</b>${FULLLIST.length > 1 ? `  <span style="opacity:.8">(${FULLI + 1}/${FULLLIST.length})</span>` : ''}<br>${esc(x.deck || '')} · L ${(+x.lab[0]).toFixed(1)} a ${(+x.lab[1]).toFixed(1)} b ${(+x.lab[2]).toFixed(1)}${x.de != null && FULLI ? ` · 처음 색과 ΔE ${(+x.de).toFixed(2)}` : ''}`
     + `<div style="font-size:13px;margin-top:4px;opacity:.85">화면 밝기를 가장 밝게 하면 더 비슷합니다. 모바일 폰 화면 색은 실제 견본 칩과 조금 다를 수 있으니 참고로 보십시오. 한 번 누르면 글자 숨기기, 두 번 누르거나 ✕·뒤로 가기로 닫기.</div>`;
   fc.querySelectorAll('.fx,.fn').forEach(b => { b.style.color = fg; b.style.background = bg; });
   fc.querySelectorAll('.fn').forEach(b => b.style.display = FULLLIST.length > 1 ? '' : 'none');
@@ -1875,7 +1885,7 @@ async function colorDetail(title, sub, lab, devDeck, cmName){
   $('pdet').innerHTML = `<div class="sw" style="height:110px;background:${lab2rgb(...r.lab)}"></div><div class="code" style="font-size:21px">${esc(title)}</div><div class="dim">${esc(sub)} · L ${(+r.lab[0]).toFixed(1)} a ${(+r.lab[1]).toFixed(1)} b ${(+r.lab[2]).toFixed(1)}</div>`
     + cmh + (cmName ? `<button class="sub" id="cmset">이색 묶음 "${esc(CMSEL || '오늘 날짜')}"에 시료로 넣기</button>` : '')
     + (same ? `<h4 style="margin-top:12px">${MAT ? '재질 ' + esc(MAT.n) + '에 맞는 ' : ''}견본책에서 가장 가까운 팬톤색</h4>` + same : '')
-    + `<h4 style="margin-top:12px">${same ? '모든 견본책에서' : '가장 가까운 팬톤색'}</h4>` + rk(all)
+    + `<h4 style="margin-top:12px">${same ? '모든 견본책에서' : '가장 가까운 팬톤색'}</h4>` + rk(all) + (same.includes('ckbt') ? '' : ckbRankHTML(r.lab, 5))
     + (own.length ? '<h4 style="margin-top:12px">우리 물건 중 가까운 것</h4>' + own.map(y => `<div class="row"><span class="c" style="background:${lab2rgb(...y.lab)}"></span>${esc(y.name)}<small>ΔE ${y.de.toFixed(2)}<br>${esc(y.pal)}</small></div>`).join('') : '')
     + '<div class="note" style="margin-top:6px">팬톤색을 누르면 [팬톤 색] 칸의 견본책에서 그 색을 보여 줍니다.</div><button class="sub" id="pdetx">닫기</button>';
   $('pdet').classList.remove('hidden');
@@ -2095,7 +2105,7 @@ function doneKeys(){ try { return new Set(JSON.parse(localStorage.getItem('rm200
 function markDone(keys){ const s = doneKeys(); keys.forEach(k => s.add(k)); try { localStorage.setItem('rm200_imported', JSON.stringify([...s].slice(-3000))); } catch(e){} }
 let BR = [], BON = new Set();
 function today(){ const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`; }
-function bdraw(){
+function bdraw(){ setTimeout(() => { try { ckbSrcDraw(true); } catch(e){} }, 0);
   $('bsel').classList.toggle('hidden', !BR.length); $('btip').classList.toggle('hidden', !BR.length);
   $('bcnt').textContent = `${BON.size} / ${BR.length}개`;
   $('blist').innerHTML = BR.map((r, i) => `<div class="row tap" data-i="${i}" style="${r.old ? 'opacity:.55' : ''}"><span class="ck" style="padding:8px 6px 8px 0"><input type="checkbox" ${BON.has(i) ? 'checked' : ''} style="width:24px;height:24px;flex:none;pointer-events:none;display:block"></span><span class="c" style="background:${lab2rgb(...r.lab)}"></span><div>${esc(r.name || (r.pt ? r.pt.name : '측정'))}<div class="dim">${esc(r.when.slice(5,16))} · L ${r.lab[0]} a ${r.lab[1]} b ${r.lab[2]}</div></div><small>${cmCur() && cmCur().master ? (() => { const de = de2000(...cmCur().master, ...r.lab), [v, c] = cmJudge(de); return `<b style="color:${c}">${v}</b><br>원본 ΔE ${de.toFixed(2)}`; })() : r.pt ? esc(r.pt.name) + '<br>ΔE ' + r.pt.de.toFixed(2) : ''}${r.old ? '<br>들여옴' : ''}</small></div>`).join('');
@@ -2187,6 +2197,103 @@ $('bgo').onclick = async () => {
   } catch(e){ $('bmsg').textContent = '넣지 못했습니다: ' + e.message; $('bmsg').className = 'msg err'; }
   finally { $('bgo').disabled = false; }
 };
+
+
+// ---------------------------------------------------------------- Ver 0.93: 조광페인트 CKB Ver.2 칩 쌓기 (공용 내 팔레트 "조광페인트 CKB Ver.2", 이름 = "CKB0162 · 6.8Y 9.4/1.2")
+const CKB = '조광페인트 CKB Ver.2';
+function ckbItems(){ return palItems(PAL || {}).filter(y => y.pal === CKB || y.pal.startsWith(CKB + '/')); }
+function ckbNorm(t){
+  t = String(t || '').trim(); if (!t) return '';
+  let d = '';
+  const m = t.replace(/\s/g, '').match(/(\d{1,4})/); if (m) d = m[1];
+  if (!d){ try { d = VN.num(t); } catch(e){} }
+  if (!d){ try { d = (VN.nums(t) || []).join(''); } catch(e){} }
+  d = String(d || '').replace(/\D/g, '');
+  return d ? 'CKB' + d.slice(-4).padStart(4, '0') : '';
+}
+function ckbSplit(name){ const [no, ...r] = String(name).split(' · '); return {no, mun: r.join(' · ')}; }
+function ckbRankHTML(lab, n){
+  const L = ckbItems(); if (!L.length) return '';
+  const R = L.map(y => ({...y, de: de2000(...lab, ...y.lab)})).sort((a, b) => a.de - b.de).slice(0, n || 5);
+  return `<div class="rkh">조광페인트 CKB Ver.2 (직접 잰 칩 ${L.length}개 중)</div><div class="rk">` + R.map((x, i) => { const c = ckbSplit(x.name);
+    return `<div class="${i ? '' : 'r1 '}ckbt" data-fl="${x.lab.join(',')}" data-fn="${esc(x.name)}"><i style="background:${lab2rgb(...x.lab)}"></i><b>${i + 1}순위</b><span>${esc(c.no)}</span><small>ΔE ${x.de.toFixed(2)}${c.mun ? '<br>' + esc(c.mun) : ''}</small></div>`; }).join('') + '</div>';
+}
+document.addEventListener('click', e => {   // 조광 칩 순위 칸: 두 번 누르면 화면 가득
+  const t = e.target.closest('.ckbt'); if (!t) return;
+  const now = Date.now();
+  if (t._last && now - t._last < 350){ t._last = 0; const sib = [...t.parentElement.querySelectorAll('.ckbt')];
+    fullOpen(sib.indexOf(t), sib.map(x => ({name: x.dataset.fn, deck: CKB, lab: x.dataset.fl.split(',').map(Number)}))); return; }
+  t._last = now; toast('조광 ' + t.dataset.fn + ' — 두 번 누르면 화면 가득 크게 봅니다');
+});
+function ckbSources(){
+  const out = [];
+  (typeof BR !== 'undefined' && Array.isArray(BR) ? BR : []).forEach((r, i) => { if (Array.isArray(r.lab)) out.push({k: 'b' + i, t: `기계 기록 ${String(r.when || '').slice(5, 16)} · ${r.name || (r.pt ? r.pt.name : '')} · L ${(+r.lab[0]).toFixed(1)} a ${(+r.lab[1]).toFixed(1)} b ${(+r.lab[2]).toFixed(1)}${r.ckb ? ' · 넣음 ' + r.ckb : ''}`, lab: r.lab, when: r.when || '', r}); });
+  out.sort((a, b) => String(b.when).localeCompare(String(a.when)));
+  if (typeof PHAAVG !== 'undefined' && PHAAVG) out.push({k: 'ph', t: `사진 ${PHA.filter(p => p.use).length}장 평균 · L ${PHAAVG[0].toFixed(1)} a ${PHAAVG[1].toFixed(1)} b ${PHAAVG[2].toFixed(1)} (사진이라 오차 큼)`, lab: PHAAVG});
+  return out;
+}
+let CKBSRC = [];
+function ckbSrcDraw(keep){
+  const old = keep ? $('ckbsrc').value : '';
+  CKBSRC = ckbSources();
+  $('ckbsrc').innerHTML = CKBSRC.length ? CKBSRC.map(o => `<option value="${o.k}">${esc(o.t)}</option>`).join('') : '<option value="">잰 색이 아직 없습니다 — 위 [기계 기록 읽기]를 누르십시오</option>';
+  if (old && CKBSRC.some(o => o.k === old)) $('ckbsrc').value = old;
+  else { const f = ckbFirst(); if (f) $('ckbsrc').value = f.k; }
+}
+function ckbFirst(){   // 차례로 잰 칩: 가장 최근에 잰 날의 아직 안 넣은 것 가운데 먼저 잰 것부터
+  const L = CKBSRC.filter(o => o.r && !o.r.ckb); if (!L.length) return null;
+  const day = String(L[0].when).slice(0, 10), D = L.filter(o => String(o.when).slice(0, 10) === day);
+  return D[D.length - 1];
+}
+async function ckbDraw(){
+  await palettes().catch(() => null);
+  const L = ckbItems().sort((a, b) => a.name.localeCompare(b.name));
+  $('ckbn').textContent = L.length + '칩';
+  $('ckblist').innerHTML = L.length ? L.map(x => { const c = ckbSplit(x.name); return `<div class="row"><span class="c" style="background:${lab2rgb(...x.lab)}"></span><div>${esc(c.no)}<div class="dim">${esc(c.mun || '')} L ${(+x.lab[0]).toFixed(1)} a ${(+x.lab[1]).toFixed(1)} b ${(+x.lab[2]).toFixed(1)}</div></div></div>`; }).join('') + '<div class="note">고치거나 지우려면 [내 팔레트] 칸의 "조광페인트 CKB Ver.2"에서 하십시오(고친 이력·되돌리기 됨).</div>' : '<div class="dim">아직 쌓인 칩이 없습니다.</div>';
+  ckbSrcDraw(true);
+}
+$('ckbno').addEventListener('blur', () => { const v = ckbNorm($('ckbno').value); if (v) $('ckbno').value = v; });
+$('ckbadd').onclick = async () => {
+  const no = ckbNorm($('ckbno').value); if (!no) return toast('칩 번호를 넣으십시오 (예: CKB0162 또는 162)');
+  const src = CKBSRC.find(o => o.k === $('ckbsrc').value); if (!src) return toast('넣을 색이 없습니다. 칩을 잰 뒤 [기계 기록 읽기]를 누르십시오');
+  const mun = $('ckbmun').value.trim().replace(/\s+/g, ' ');
+  const key = mun ? `${no} · ${mun}` : no, lab = src.lab.map(v => Math.round(+v * 100) / 100);
+  await palettes().catch(() => null);
+  const old = ckbItems().find(y => ckbSplit(y.name).no === no);
+  if (old && !confirm(`${no} 은(는) 이미 쌓여 있습니다 (예전 색과 차이 ΔE ${de2000(...old.lab, ...lab).toFixed(2)}).\n새로 잰 색으로 바꿀까요?`)) return;
+  $('ckbadd').disabled = true; $('ckbmsg').className = 'msg'; $('ckbmsg').textContent = `지금 하는 일: ${no} 넣는 중 (공용 저장소)`;
+  const ok = await palOp(m => { const ents = m[CKB] || {}; for (const k of Object.keys(ents)) if (k.split('\u0001')[0].split(' · ')[0] === no) delete ents[k]; ents[key] = lab; m[CKB] = ents; }, `조광 칩 ${no} 넣기`);
+  $('ckbadd').disabled = false;
+  if (!ok){ $('ckbmsg').className = 'msg err'; $('ckbmsg').textContent = '넣지 못했습니다. 인터넷을 확인하고 다시 누르십시오'; return; }
+  PAL = null; if (src.r) src.r.ckb = no;
+  const nx = 'CKB' + String(+no.slice(3) + 1).padStart(4, '0');
+  $('ckbno').value = nx; $('ckbmun').value = '';
+  $('ckbmsg').textContent = `✔ ${key} 넣음 (L ${lab[0].toFixed(1)} a ${lab[1].toFixed(1)} b ${lab[2].toFixed(1)}). 다음 칩 번호 ${nx}`;
+  await ckbDraw();
+  const ui = CKBSRC.findIndex(o => o.k === src.k), nxt = (ui > 0 && CKBSRC[ui - 1].r && !CKBSRC[ui - 1].r.ckb) ? CKBSRC[ui - 1] : ckbFirst();
+  if (nxt) $('ckbsrc').value = nxt.k;   // 차례로 잰 칩: 방금 넣은 것 다음에 잰 색을 저절로 고름
+  toast(`${no} 넣음. PC와 다른 모바일 폰에도 곧 보입니다`);
+};
+let SPK = '';
+$('ckbmic').onclick = () => {
+  SPK = 'ckb';
+  if (window.RMAPP && RMAPP.listen){ try { RMAPP.listen(); return; } catch(e){} }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SR){ try { const r = new SR(); r.lang = 'ko-KR'; r.maxAlternatives = 3; r.onresult = ev => ckbHeard([...ev.results[0]].map(x => x.transcript)); r.onend = () => { SPK = ''; }; r.start(); toast('듣는 중입니다. 칩 번호를 말씀하십시오 (예: 씨케이비 영일육이, 백육십이)'); return; } catch(e){} }
+  SPK = ''; $('ckbno').focus(); toast('글자판의 마이크(🎤) 단추를 눌러 말씀하셔도 됩니다');
+};
+function ckbHeard(alts){
+  SPK = '';
+  const t = alts[0] || '', v = alts.map(ckbNorm).find(x => x) || '';
+  let h = $('ckbheard');
+  if (!h){ h = document.createElement('div'); h.id = 'ckbheard'; h.className = 'heard'; $('ckbno').parentElement.after(h);
+    h.innerHTML = '<span>들은 말</span><input id="ckbht" autocomplete="off"><button type="button" id="ckbhgo">들은 말 적용</button><button type="button" id="ckbhx">✕</button>';
+    $('ckbhgo').onclick = () => { const x = ckbNorm($('ckbht').value); if (x){ $('ckbno').value = x; toast('칩 번호 ' + x); } else toast('번호를 알아듣지 못했습니다. 고쳐 쓰십시오'); };
+    $('ckbhx').onclick = () => h.remove(); }
+  $('ckbht').value = t;
+  if (v){ $('ckbno').value = v; toast(`"${t}" → ${v}`); } else toast(`"${t}" 에서 번호를 찾지 못했습니다. 들은 말을 고쳐 [들은 말 적용]을 누르십시오`);
+}
+document.querySelector('nav button[data-t=meas]').addEventListener('click', () => ckbDraw().catch(() => {}));
 
 // ---------------------------------------------------------------- 바로가기 설치 (대표님 프로그램 공통 규칙)
 let bip = null;
