@@ -477,7 +477,9 @@ A.botCheck=function(){if(A.botLeft()>0)botScreen()};
 /* 지문 */
 function br(){return root.AdmBio&&root.AdmBio.bioAsk?root.AdmBio:null}
 A.bioG=()=>lg('bio',null);A.bioS=v=>ls('bio',v);
-A.bioOn=()=>{const c=A.cfg(),b=A.bioG();return !!(c&&b&&b.h===c.h)};
+/* 2026-12-22 대표님 지시 (모든 프로그램): 지문은 업데이트·비밀번호 바뀜과 상관없이 그대로 씀. 한 번 켜 둔 지문 기록이 있으면(끄지 않았으면) 언제나 지문으로 열림 */
+A.bioOn=()=>{const c=A.cfg(),b=A.bioG();return !!(c&&b&&!b.off)};
+A.bioFix=()=>{try{const c=A.cfg(),b=A.bioG();if(c&&b&&!b.off&&b.h!==c.h){b.h=c.h;b.re=new Date().toISOString();A.bioS(b)}}catch(e){}};
 A.bioCan=async()=>{try{const b=br();if(b)return b.bioCan()===0;if(root.AdmBioNone)return false;
   return !!(root.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){return false}};
 A.bioAsk=function(enroll){return new Promise(async res=>{const b=br(),nm=A.o.name+' 관리자 확인';
@@ -563,8 +565,8 @@ A.ask=function(what,full){const c=A.cfg();return new Promise(done=>{
     else if(go.disabled&&go.textContent!=='확인 중…'){msg.textContent='';p1.disabled=p2.disabled=go.disabled=false}};
   tick();tm=setInterval(tick,1000);
   const keep=()=>{const v=+q('#alkTrust').value;A.trustS(c.h,v)};
-  const ok=()=>{A.failS({});ss('unlk',c.h);keep();end(true);offerBio()};
-  const bb=q('#alkBio');if(bb){const bio=async()=>{if(A.lockLeft()>0)return;bb.disabled=true;const r=await A.bioAsk(false);bb.disabled=false;if(r.ok){A.failS({});ss('unlk',c.h);keep();end(true);return}if(r.m&&r.m!=='cancel')msg.textContent='지문으로 열지 못했습니다: '+r.m+' (비밀번호로 열어 주세요)'};bb.onclick=bio;setTimeout(bio,300)}
+  const ok=()=>{A.failS({});ss('unlk',c.h);keep();A.bioFix();end(true);offerBio()};
+  const bb=q('#alkBio');if(bb){const bio=async()=>{if(A.lockLeft()>0)return;bb.disabled=true;const r=await A.bioAsk(false);bb.disabled=false;if(r.ok){A.failS({});ss('unlk',c.h);keep();A.bioFix();end(true);return}if(r.m&&r.m!=='cancel')msg.textContent='지문으로 열지 못했습니다: '+r.m+' (비밀번호로 열어 주세요)'};bb.onclick=bio;setTimeout(bio,300)}
   else setTimeout(()=>{if(!p1.disabled)p1.focus()},60);
   const tryGo=async()=>{if(A.lockLeft()>0)return;if(A.rate('pw',5,30)>0){tick();return}const a=A.norm(pv(p1)),b=A.norm(pv(p2)),ra=pv(p1);if(!a||!b){msg.textContent='두 칸 모두 넣어 주세요';return}
     go.disabled=true;go.textContent='확인 중…';const okp=a===b&&await A.match(ra,c);go.textContent='🔓 들어가기';go.disabled=false;
@@ -624,10 +626,22 @@ let gating=false;
 A.updPass=function(){try{const c=A.cfg();if(!c||!c.open||A.o.shared||gating||!(A._opened||A.ok()))return;localStorage.setItem(K('updpass'),JSON.stringify({t:Date.now(),h:c.h}))}catch(e){}};
 A.updPassOk=function(){try{const c=A.cfg(),P=JSON.parse(localStorage.getItem(K('updpass'))||'null');if(P&&c&&P.h===c.h&&Date.now()>=P.t&&Date.now()-P.t<600000)return true;if(P&&!(Date.now()-P.t<600000))localStorage.removeItem(K('updpass'))}catch(e){}return false};
 
-A.gate=async function(){const c=A.cfg();if(gating||A._opened||A.o.shared||!c||!c.open||A.ok())return;if(A.updPassOk()){A._opened=true;try{sessionStorage.setItem(K('unlk'),c.h)}catch(e){}try{A.o.toast&&A.o.toast('✔ 업데이트로 다시 열려 비밀번호를 다시 묻지 않았습니다',7000)}catch(e){}return}gating=true;st();
+/* 2026-12-22 대표님 지시 (모든 프로그램): 새 판으로 업데이트되어도 비밀번호를 다시 묻지 않고 예전처럼 들어감.
+   열어 둔 동안 5초마다 "열려 있음(비밀번호 지문 h, 판 번호, 시각)"을 남기고, 새 판으로 다시 켜졌을 때 판 번호가 올라갔고 비밀번호가 같고 10분 안이면 묻지 않음. 같은 판은 예전처럼 물음 */
+A.ver=function(){try{if(A.o.ver){const v=String(A.o.ver()||'');const m=v.match(/(\d+)\.(\d+)(?:\.(\d+))?/);if(m)return m[3]!=null?+m[1]*1e6+ +m[2]*1e3+ +m[3]:+m[2]}
+  let m=String(document.title||'').match(/Ver\s*0\.(\d+)/i);if(m)return +m[1];
+  const el=document.querySelector('[id*=ver],[class*=ver]');m=el&&String(el.textContent||'').match(/Ver\s*0\.(\d+)/i);if(m)return +m[1];
+  m=String(document.body&&document.body.innerText||'').slice(0,4000).match(/Ver\s*0\.(\d+)/i);return m?+m[1]:0}catch(e){return 0}};
+A.UPT=10*60000;
+A.liveW=function(){try{const c=A.cfg();if(!c||!A._opened)return;const v=A.ver();if(v)ls('live',{h:c.h,v,t:Date.now()})}catch(e){}};
+A.updLive=function(){const c=A.cfg(),P=lg('live',null),v=A.ver();if(!c||!P||!v||P.h!==c.h||!(v>+P.v)||!(Date.now()-P.t<A.UPT))return false;
+  A._opened=true;A.bioFix();ls('live',{h:c.h,v:P.v,t:P.t});
+  setTimeout(()=>toast('✔ 새 판 Ver 0.'+(v>=1e6?Math.floor(v/1e3)%1e3+'.'+v%1e3:v)+'으로 바뀌었습니다. 업데이트로 다시 열려 비밀번호를 다시 묻지 않았습니다',9000),1200);return true};
+A.gate=async function(){const c=A.cfg();if(gating||A._opened||A.o.shared||!c||!c.open||A.ok())return;if(A.updLive())return;if(A.updPassOk()){A._opened=true;try{sessionStorage.setItem(K('unlk'),c.h)}catch(e){}try{A.o.toast&&A.o.toast('✔ 업데이트로 다시 열려 비밀번호를 다시 묻지 않았습니다',7000)}catch(e){}return}gating=true;st();
   const cv=document.createElement('div');cv.id='alk-cover';cv.className='alk-bg full';document.body.appendChild(cv);
-  while(!(await A.ask('프로그램 열기',true))){}A._opened=true;cv.remove();gating=false};   /* 한 번 열면 이 창을 닫을 때까지 (다시 열면 또 물음) */
-A.init=function(o){A.o=Object.assign({name:'프로그램',ns:'app',shared:false},o);const gt=()=>{A.gate();setInterval(A.gate,1500)};if(document.body)setTimeout(gt,0);else document.addEventListener('DOMContentLoaded',gt);if(document.body)A.botCheck();else document.addEventListener('DOMContentLoaded',A.botCheck);return A};
+  while(!(await A.ask('프로그램 열기',true))){}A._opened=true;A.liveW();cv.remove();gating=false};   /* 한 번 열면 이 창을 닫을 때까지 (다시 열면 또 물음) */
+A.init=function(o){A.o=Object.assign({name:'프로그램',ns:'app',shared:false},o);const gt=()=>{A.gate();setInterval(A.gate,1500);setInterval(()=>{if(!document.hidden)A.liveW()},5000);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)A.liveW()});root.addEventListener&&root.addEventListener('pagehide',A.liveW)};if(document.body)setTimeout(gt,0);else document.addEventListener('DOMContentLoaded',gt);if(document.body)A.botCheck();else document.addEventListener('DOMContentLoaded',A.botCheck);return A};
 root.ADMLOCK=A;
 })(typeof window!=='undefined'?window:this);
 
@@ -807,7 +821,7 @@ root.ADMLOCK=A;
 })();
 
 'use strict';
-const VER = '0.93';  // 0.93 조광페인트 CKB Ver.2 칩 쌓기 + 잴 때 조광 번호 1~5위 (PC판·웹판·앱판) · 0.92 갤러리에서 길게 눌러 여러 장을 한꺼번에 넣기, 앱에서 카메라 바로 열기 (PC판·웹판·앱판) · 0.91 찾은 팬톤색을 누르면 화면 가득 크게 띄워 물건에 대 보기 (PC판·웹판·앱판) · 0.90 사진으로 찾기: 같은 견본을 원하는 만큼(5장·10장…) 찍어 흰 종이로 장마다 바로잡은 뒤 평균 (PC판·웹판·앱판) · 0.89 버전 표기를 'Ver 0.89'처럼 (V 대문자·er 소문자·한 칸 띄움) · 0.88 새 판이 있으면 오른쪽 위 [⟳ 업데이트] 단추가 빨강·노랑으로 깜빡임 (PC판·웹판·앱판) · 0.87 프로그램 잠금을 연 뒤 업데이트를 한 번 또는 연달아 눌러도 비밀번호 다시 묻지 않음 (10분 통행증) · 0.86 모든 칸 넓은 글자(전각)→보통 글자, 한글 입력기 조합 중에는 칸을 고쳐 쓰지 않음 · 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
+const VER = '0.94';  // 0.94 업데이트해도 관리자 비밀번호 다시 묻지 않기·지문 그대로 (2026-12-22) · 0.93 조광페인트 CKB Ver.2 칩 쌓기 + 잴 때 조광 번호 1~5위 (PC판·웹판·앱판) · 0.92 갤러리에서 길게 눌러 여러 장을 한꺼번에 넣기, 앱에서 카메라 바로 열기 (PC판·웹판·앱판) · 0.91 찾은 팬톤색을 누르면 화면 가득 크게 띄워 물건에 대 보기 (PC판·웹판·앱판) · 0.90 사진으로 찾기: 같은 견본을 원하는 만큼(5장·10장…) 찍어 흰 종이로 장마다 바로잡은 뒤 평균 (PC판·웹판·앱판) · 0.89 버전 표기를 'Ver 0.89'처럼 (V 대문자·er 소문자·한 칸 띄움) · 0.88 새 판이 있으면 오른쪽 위 [⟳ 업데이트] 단추가 빨강·노랑으로 깜빡임 (PC판·웹판·앱판) · 0.87 프로그램 잠금을 연 뒤 업데이트를 한 번 또는 연달아 눌러도 비밀번호 다시 묻지 않음 (10분 통행증) · 0.86 모든 칸 넓은 글자(전각)→보통 글자, 한글 입력기 조합 중에는 칸을 고쳐 쓰지 않음 · 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
 const VID = 0x0765, PID = 0x6001;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

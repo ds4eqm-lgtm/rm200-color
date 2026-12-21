@@ -1,7 +1,7 @@
 {
- "ver": "0.93",
+ "ver": "0.94",
  "files": {
-  "admlock_tk.py": "6bede72fa62d82df51deac0bfb102da75869281d3a3bb21ac5bcf2fed0f87fb3",
+  "admlock_tk.py": "365fe901cf38118da65bd994a273abf0590ac4135251f542c35d052253ce52cc",
   "hist_py.py": "2f4c40d01a2ecac039422d69647f51451802ba96d19f56f75f6fa9feb129bcb3",
   "make_shortcut.py": "f8bfe70f0ebaedc0a7c784fafc580a42ec0d826f45f339a5b589e4b0a3439223",
   "materials.json": "7dfd93983054b44b81a1094e37c44e886fd477c4e5cb7ec0827649547a05cc49",
@@ -16,5 +16,5 @@
   "xrite_sync.py": "8c26c218704ef012744c4aebdacfa62f4d0f02e35125aeac7a8b08c28a5461c2"
  },
  "full": false,
- "note": "조광페인트 CKB Ver.2 칩 쌓기 + 잴 때 조광 번호 1~5위 (PC판·웹판·앱판)"
+ "note": "업데이트해도 관리자 비밀번호 다시 묻지 않기, 지문(Windows Hello) 그대로 (PC판·웹판·앱판)"
 }

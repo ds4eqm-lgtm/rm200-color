@@ -135,8 +135,14 @@ class AdmLock:
         return max(0, self.d.get('fail', {}).get('until', 0) - time.time(), self.bot_left())
 
     def bio_on(self):
+        # 2026-12-22 대표님 지시 (모든 프로그램): 한 번 켠 지문(Windows Hello)은 업데이트·비밀번호 바뀜과 상관없이 그대로 씀
         c, b = self.cfg(), self.d.get('bio')
-        return bool(c and b and b.get('h') == c['h'])
+        return bool(c and isinstance(b, dict) and not b.get('off'))
+
+    def bio_fix(self):
+        c, b = self.cfg(), self.d.get('bio')
+        if c and isinstance(b, dict) and not b.get('off') and b.get('h') != c['h']:
+            b['h'] = c['h']; b['re'] = time.strftime('%Y-%m-%d %H:%M'); self._save()
 
     # ---- 비밀번호 두 번 창 ----
     @staticmethod
@@ -208,7 +214,7 @@ class AdmLock:
                 self.d.pop('trust', None)
 
         def done():
-            self.d['fail'] = {}; self.unlocked = True; keep(); self._save(); res['ok'] = True; w.destroy()
+            self.d['fail'] = {}; self.unlocked = True; keep(); self._save(); self.bio_fix(); res['ok'] = True; w.destroy()
             if not self.bio_on() and self.d.pop('wantBio', None):
                 self._save(); parent.after(400, lambda: self.bio_enroll(parent))
             elif not self.bio_on() and self.d.get('bioAsked') != c['h']:
