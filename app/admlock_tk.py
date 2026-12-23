@@ -18,6 +18,59 @@ import os, json, time, hashlib, base64, subprocess, threading
 import tkinter as tk
 from tkinter import ttk, messagebox
 
+# ---- SAVEWARN_TK 공통 저장 안 함 경고 (2026-12-24 대표님 지시, 모든 프로그램, tkinter판) ----
+# 저장 단추가 있는 창에서 고친 뒤 저장하지 않고 [닫기]·창 ✕·Esc로 닫으려 하면 연차유급휴가계산기와 같은 물음:
+# "⚠ 저장하지 않고 닫으려고 합니다" + 고친 것 N가지와 이름 + [돌아가기] [저장하지 않고 그냥 닫기] [💾 저장하고 닫기]
+# 쓰는 법: sw_guard(win, getter, save_fn) — getter()는 {'칸 이름': 보여 줄 값} (비밀번호는 '●●●' 등으로),
+#          창을 연 때 값을 기억했다가 닫을 때 다르면 물음. save_fn()은 저장 단추와 같은 일.
+#          돌려주는 함수 close_try를 [닫기] 단추 command로 쓰면 됨.
+def sw_ask(parent, items):
+    import tkinter as tk
+    r = {'v': 'back'}
+    d = tk.Toplevel(parent); d.title('⚠ 저장하지 않고 닫으려고 합니다'); d.resizable(False, False); d.configure(bg='white')
+    try:
+        d.transient(parent); d.grab_set(); d.attributes('-topmost', True)
+    except Exception:
+        pass
+    f = tk.Frame(d, bg='white', padx=18, pady=14); f.pack(fill=tk.BOTH)
+    tk.Label(f, text='⚠ 저장하지 않고 닫으려고 합니다', fg='#b71c1c', bg='white', font=('Malgun Gothic', 15, 'bold')).pack(anchor='w')
+    tk.Label(f, text='이 창에서 고친 것 %d가지를 아직 저장하지 않았습니다.' % len(items), bg='white', font=('Malgun Gothic', 12)).pack(anchor='w', pady=(6, 4))
+    tk.Label(f, text='\n'.join('· ' + s for s in items[:12]) + ('\n· 그 밖에 %d가지' % (len(items) - 12) if len(items) > 12 else ''),
+             bg='#f6f6f6', fg='#555', justify='left', anchor='w', font=('Malgun Gothic', 11), padx=8, pady=6).pack(anchor='w', fill=tk.X)
+    bb = tk.Frame(f, bg='white'); bb.pack(anchor='e', pady=(12, 0))
+    def pick(v):
+        r['v'] = v; d.destroy()
+    tk.Button(bb, text='돌아가기', bg='#e0e0e0', relief=tk.FLAT, padx=12, pady=6, font=('Malgun Gothic', 11), command=lambda: pick('back')).pack(side=tk.LEFT, padx=4)
+    tk.Button(bb, text='저장하지 않고 그냥 닫기', bg='#d32f2f', fg='white', relief=tk.FLAT, padx=12, pady=6, font=('Malgun Gothic', 11), command=lambda: pick('drop')).pack(side=tk.LEFT, padx=4)
+    sb = tk.Button(bb, text='💾 저장하고 닫기', bg='#2e7d32', fg='white', relief=tk.FLAT, padx=12, pady=6, font=('Malgun Gothic', 11, 'bold'), command=lambda: pick('save'))
+    sb.pack(side=tk.LEFT, padx=4); sb.focus_set()
+    d.protocol('WM_DELETE_WINDOW', lambda: pick('back')); d.bind('<Escape>', lambda e: pick('back'))
+    d.update_idletasks()
+    try:
+        x = parent.winfo_rootx() + max(0, (parent.winfo_width() - d.winfo_width()) // 2); y = parent.winfo_rooty() + max(0, (parent.winfo_height() - d.winfo_height()) // 3)
+        d.geometry('+%d+%d' % (x, y))
+    except Exception:
+        pass
+    d.wait_window()
+    return r['v']
+
+def sw_guard(win, getter, save_fn):
+    first = dict(getter())
+    def close_try(*_):
+        now = getter()
+        ch = ['%s (%s → %s)' % (k, first.get(k, ''), v) for k, v in now.items() if first.get(k) != v]
+        if not ch:
+            win.destroy(); return
+        v = sw_ask(win, ch)
+        if v == 'drop':
+            win.destroy()
+        elif v == 'save':
+            save_fn()
+    win.protocol('WM_DELETE_WINDOW', close_try); win.bind('<Escape>', close_try)
+    return close_try
+# ---- SAVEWARN_TK 끝 ----
+
+
 HELLO_PS = r"""
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
@@ -346,7 +399,8 @@ class AdmLock:
         except Exception:
             pass
         f = tk.Frame(w, padx=18, pady=14); f.pack()
-        tk.Button(f, text='닫기', command=w.destroy, font=self.font).pack(anchor='e')
+        _ct = []  # 2026-12-24 저장 안 함 경고: 위·아래 [닫기]는 고친 것이 있으면 먼저 묻습니다
+        tk.Button(f, text='닫기', command=lambda: _ct[0](), font=self.font).pack(anchor='e')
         tk.Label(f, text='🔐 관리자 비밀번호', font=(self.font[0], 15, 'bold')).pack(anchor='w')
         tk.Label(f, text=self.name + '의 관리자 기능(⚠ 표시)은 이 비밀번호를 두 번 넣어야 열립니다.\n정해 둔 횟수만큼 틀리면 정해 둔 시간 동안 넣을 수 없습니다.\n'
                  '사람이 할 수 없는 빠르기(1초 5번, 1분 30번)로 넣으면 60분 막습니다.\n비밀번호를 잊으면 관리자 기능을 쓸 수 없습니다. 종이에 적어 두십시오.',
@@ -408,5 +462,8 @@ class AdmLock:
         tk.Button(bb, text='💾 저장', font=(self.font[0], 13, 'bold'), bg='#2e7d32', fg='white', relief=tk.FLAT, padx=14, pady=5, command=save).pack(side=tk.LEFT)
         if c:
             tk.Button(bb, text='비밀번호 끄기', font=self.font, command=off).pack(side=tk.LEFT, padx=8)
-        tk.Button(bb, text='닫기', font=self.font, command=w.destroy).pack(side=tk.RIGHT)
+        _pw = lambda x: ('●' * min(len(x), 8)) if x else '(빈 칸)'
+        _ct.append(sw_guard(w, lambda: {'새 비밀번호': _pw(n1.get()), '새 비밀번호 한 번 더': _pw(n2.get()), '틀린 횟수': nv.get(), '잠금 시간': mv.get(),
+                                         '프로그램을 열 때도 비밀번호 묻기': '켬' if ov.get() else '끔'}, save))
+        tk.Button(bb, text='닫기', font=self.font, command=lambda: _ct[0]()).pack(side=tk.RIGHT)
         n1.focus_set()

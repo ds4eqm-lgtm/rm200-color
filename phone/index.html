@@ -173,6 +173,74 @@ footer{max-width:640px;margin:0 auto;padding:0 16px 28px}
     for(var i=0;i<Math.max(x.length,y.length);i++){var d=(parseInt(x[i],10)||0)-(parseInt(y[i],10)||0);if(d)return d>0}return false};
   root.UPDBLINK=A;
 })(typeof window!=='undefined'?window:this);</script>
+<script>/*SAVEWARN 공통 저장 안 함 경고 (2026-12-24, 대표님 모든 프로그램)
+  저장 단추([저장]·[💾 저장]·[고쳐서 저장]·[적용] 등)가 있는 창에서 칸을 고친 뒤 저장하지 않고
+  [닫기]·[뒤로]·[✕]·바깥 누르기·Esc로 닫으려 하면 연차유급휴가계산기와 같은 물음 창을 띄웁니다.
+  "⚠ 저장하지 않고 닫으려고 합니다" + 고친 것 N가지와 이름(전 → 후) + [돌아가기] [저장하지 않고 그냥 닫기] [💾 저장하고 닫기].
+  고치는 즉시 저장되는 창(저장 단추가 없는 창)에는 뜨지 않습니다. 창(브라우저·앱)을 통째로 닫거나 새로 고칠 때도
+  고친 칸이 남아 있으면 브라우저의 "나가시겠습니까?" 물음이 뜹니다.
+  끼워 넣기: head 끝(닫는 head 태그 바로 앞)에 script 한 덩어리 (inject.py). 칸에 data-nosw를 붙이면 그 칸은 셈하지 않습니다.
+  SAVEWARN.dirty() = 지금 저장 안 한 고친 칸 수, SAVEWARN.pass(fn) = 물음 없이 fn 실행. */
+(function(){if(window.SAVEWARN)return;
+var base=new WeakMap(),pass=false,shown=false;
+var SAVE=/저장|적용하기|^\s*💾|정하기|맞추기|^\s*(적용|확인하고 저장)\s*$/,NOTSAVE=/들은 말|그림으로|PDF|내려받|다운로드|사진 저장|모바일 폰에 저장|저장소|저장할 곳|백업|비밀번호 찾기|되돌리|저장하지 않고|저장 안/;
+var CLOSE=/^\s*(✕|×|x|X|✖|❌|닫기|창 닫기|뒤로|◀\s*뒤로|←\s*뒤로|취소|돌아가기|그만두기|나가기)\s*(✕|×)?\s*$|닫기\s*(✕|×)?\s*$/;
+function txt(b){return (b.innerText||b.textContent||b.value||'').replace(/\s+/g,' ').trim()}
+function isSave(b){var t=txt(b);return t.length<=30&&SAVE.test(t)&&!NOTSAVE.test(t)}
+function isClose(b){var t=txt(b);if(isSave(b)||/저장/.test(t))return false;if(t.length<=14&&CLOSE.test(t))return true;
+  var a=(b.getAttribute('aria-label')||'')+' '+(b.title||'');if(!t||t.length<=2){if(/닫기|close/i.test(a))return true;if(/(^|\s)(close|x|cls|closeX|mclose|btn-close)(\s|$)/i.test(b.className||''))return true}return false}
+function vis(e){if(!e||!e.isConnected)return false;var r=e.getClientRects();if(!r.length)return false;var s=getComputedStyle(e);return s.visibility!=='hidden'&&s.display!=='none'}
+function fields(root){return Array.prototype.filter.call(root.querySelectorAll('input,select,textarea'),function(e){
+  if(e.closest('[data-nosw],.sw-bg'))return false;var ty=(e.type||'').toLowerCase();
+  if(/^(hidden|file|button|submit|reset|search|image|range|color)$/.test(ty))return false;if(e.disabled||e.readOnly)return false;
+  var k=(e.id||'')+' '+(e.name||'')+' '+(e.placeholder||'');if(/search|srch|find|filter|찾기|검색|거르기/i.test(k))return false;return true})}
+function val(e){if(e.type==='checkbox'||e.type==='radio')return e.checked?'1':'0';if(e.tagName==='SELECT'){return e.multiple?Array.prototype.map.call(e.selectedOptions,function(o){return o.value}).join(','):e.value}return e.value}
+function show(e,v){if(e.type==='checkbox'||e.type==='radio')return v==='1'?'켬':'끔';if(e.type==='password'||/(^|\s)alk-pw(\s|$)/.test(e.className||'')||(e.dataset&&e.dataset.pwg)||(e.style&&e.style.webkitTextSecurity&&e.style.webkitTextSecurity!=='none')||/pw|pass|비밀번호/i.test((e.id||'')+' '+(e.name||'')+' '+(e.autocomplete||'')))return v===''?'(빈 칸)':'●●●';
+  if(e.tagName==='SELECT'){for(var i=0;i<e.options.length;i++)if(e.options[i].value===v)return e.options[i].text}v=String(v);return v===''?'(빈 칸)':(v.length>18?v.slice(0,18)+'…':v)}
+var seenV=new WeakMap();/* 숨었다가 다시 보이는 창(같은 칸을 다시 쓰는 창)은 다시 보일 때의 값을 처음 값으로 삼음 */
+function snap(){var a=document.querySelectorAll('input,select,textarea');for(var i=0;i<a.length;i++){var e=a[i],v=e.getClientRects().length>0;if(!base.has(e)||(v&&!seenV.get(e)))base.set(e,val(e));seenV.set(e,v)}}
+['pointerdown','mousedown','touchstart','keydown','focusin'].forEach(function(t){document.addEventListener(t,snap,true)});
+function label(e){var t='';if(e.id){var l=document.querySelector('label[for="'+(window.CSS&&CSS.escape?CSS.escape(e.id):e.id)+'"]');if(l)t=txt(l)}
+  if(!t){var p=e.closest('label');if(p){var c=p.cloneNode(true);Array.prototype.forEach.call(c.querySelectorAll('input,select,textarea,button'),function(x){x.remove()});t=txt(c)}}
+  if(!t){var s=e.previousElementSibling;while(s&&!t){if(/^(LABEL|B|SPAN|DIV|H4|H5|SMALL|STRONG)$/.test(s.tagName)&&!s.querySelector('input,select,textarea'))t=txt(s);s=s.previousElementSibling}}
+  if(!t&&e.parentElement){var q=e.parentElement.previousElementSibling;if(q&&!q.querySelector('input,select,textarea'))t=txt(q)}
+  t=t||e.getAttribute('aria-label')||e.placeholder||((e.dataset&&e.dataset.tip)||'').split(/[.\n]/)[0]||e.name||'칸';return t.replace(/\s+/g,' ').trim().slice(0,30)}
+function changed(root){var out=[];fields(root).forEach(function(e){if(!base.has(e))return;var b=base.get(e),v=val(e);if(b!==v)out.push({e:e,b:b,v:v})});
+  var seen={};return out.filter(function(o){if(o.e.type==='radio'){if(seen[o.e.name])return false;seen[o.e.name]=1}return true})}
+function bnd(e){if(e.tagName==='DIALOG'||e.getAttribute('role')==='dialog')return true;return getComputedStyle(e).position==='fixed'}
+function findSave(e){var bs=e.querySelectorAll('button,input[type=button],input[type=submit],[role=button],a.btn');for(var i=0;i<bs.length;i++)if(isSave(bs[i])&&vis(bs[i])&&!bs[i].closest('.sw-bg'))return bs[i];return null}
+function rootOf(el){var e=el.parentElement,fw=null,sv=null;while(e&&e!==document.body&&e!==document.documentElement){
+  if(!sv)sv=findSave(e);if(sv&&!fw&&fields(e).length)fw=e;if(bnd(e))return sv?{root:e,save:sv}:null;e=e.parentElement}return fw&&sv?{root:fw,save:sv}:null}
+function rootsIn(c){var r=[],seen=[],bs=c.querySelectorAll('button,input[type=button],input[type=submit],[role=button],a.btn');for(var i=0;i<bs.length;i++){if(!isSave(bs[i])||!vis(bs[i])||bs[i].closest('.sw-bg'))continue;var o=rootOf(bs[i]);if(o&&seen.indexOf(o.root)<0&&(c===document.body||c.contains(o.root))){seen.push(o.root);if(changed(o.root).length)r.push(o)}}return r}
+function topDirty(){var r=rootsIn(document.body);return r.length?r[r.length-1]:null}
+function redo(fn){pass=true;try{fn()}finally{pass=false;setTimeout(snap,50)}}
+function ask(o,doClose){if(shown)return;var ch=changed(o.root);if(!ch.length){redo(doClose);return}shown=true;
+  var w=document.createElement('div');w.className='sw-bg';w.setAttribute('style','position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:2147483600;display:flex;align-items:center;justify-content:center;font-family:inherit');
+  var list=ch.slice(0,12).map(function(c){return '· '+esc(label(c.e))+' ('+esc(show(c.e,c.b))+' → '+esc(show(c.e,c.v))+')'}).join('<br>')+(ch.length>12?'<br>· 그 밖에 '+(ch.length-12)+'가지':'');
+  w.innerHTML='<div role="alertdialog" style="background:#fff;color:#222;border-radius:12px;padding:18px;max-width:520px;width:94%;font-size:16px;line-height:1.6;max-height:90vh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.3)"><h3 style="margin:0 0 8px;color:#b71c1c;font-size:19px">⚠ 저장하지 않고 닫으려고 합니다</h3><div>이 창에서 고친 것 '+ch.length+'가지를 아직 저장하지 않았습니다.</div><div style="white-space:normal;margin:8px 0;font-size:14px;color:#555;background:#f6f6f6;border-radius:8px;padding:8px">'+list+'</div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px">'
+   +'<button type="button" class="sw-b" data-k="back" data-tip="[돌아가기] 아무것도 하지 않고 고치던 창으로 돌아갑니다. 고친 칸은 그대로 남아 있습니다." style="padding:10px 16px;border:0;border-radius:8px;background:#e0e0e0;color:#333;font-size:15px;cursor:pointer">돌아가기</button>'
+   +'<button type="button" class="sw-b" data-k="drop" data-tip="[저장하지 않고 그냥 닫기] 이 창에서 고친 것을 버리고 창을 닫습니다. 저장된 기록은 창을 열 때 그대로 남습니다." style="padding:10px 16px;border:0;border-radius:8px;background:#d32f2f;color:#fff;font-size:15px;cursor:pointer">저장하지 않고 그냥 닫기</button>'
+   +'<button type="button" class="sw-b" data-k="save" data-tip="[💾 저장하고 닫기] 이 창의 저장 단추를 대신 눌러 고친 것을 저장한 뒤 창을 닫습니다. 빠진 칸이 있으면 창이 닫히지 않고 안내가 뜹니다." style="padding:10px 16px;border:0;border-radius:8px;background:#2e7d32;color:#fff;font-size:15px;cursor:pointer">💾 저장하고 닫기</button></div></div>';
+  document.body.appendChild(w);var end=function(){shown=false;w.remove();document.removeEventListener('keydown',kd,true)};
+  var kd=function(e){if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();end()}};document.addEventListener('keydown',kd,true);
+  w.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.sw-b');if(!b){if(e.target===w)end();return}var k=b.dataset.k;end();
+    if(k==='drop'){ch.forEach(function(c){var e2=c.e;if(e2.type==='checkbox'||e2.type==='radio')e2.checked=c.b==='1';else e2.value=c.b});redo(doClose)}
+    else if(k==='save'){var cb=o.save,before=changed(o.root).length;redo(function(){cb.click()});
+      setTimeout(function(){if(!o.root.isConnected||!vis(o.root)||!vis(cb))return;if(changed(o.root).length&&!cb.isConnected)return;redo(doClose)},700)}});
+  var f=w.querySelector('[data-k=save]');f&&f.focus()}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+document.addEventListener('click',function(){setTimeout(snap,60)});
+document.addEventListener('click',function(e){if(pass||shown||e.target.closest&&e.target.closest('.sw-bg'))return;var t=e.target;
+  var b=t.closest&&t.closest('button,input[type=button],input[type=submit],[role=button],a');
+  if(b&&isSave(b)){var o0=rootOf(b);if(o0)setTimeout(function(){fields(o0.root).forEach(function(f){base.set(f,val(f))})},0);return}
+  if(b&&isClose(b)){var o=rootOf(b);if(!o||!changed(o.root).length)return;e.preventDefault();e.stopImmediatePropagation();ask(o,function(){b.click()});return}
+  if(!b&&t.nodeType===1){var cs=getComputedStyle(t);if(cs.position==='fixed'||t.tagName==='DIALOG'){var kids=Array.prototype.filter.call(t.children,function(c){return c.querySelector('input,select,textarea')});var r=kids.length===1&&!Array.prototype.some.call(t.children,function(c){return /^(INPUT|SELECT|TEXTAREA)$/.test(c.tagName)})?rootsIn(t).filter(function(o){return o.root===t||t.contains(o.root)}):[];if(r.length){e.preventDefault();e.stopImmediatePropagation();ask(r[r.length-1],function(){try{t.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));t.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));t.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,cancelable:true}));t.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,cancelable:true}))}catch(x){}t.click()})}}}},true);
+document.addEventListener('keydown',function(e){if(pass||shown||e.key!=='Escape')return;var o=topDirty();if(!o)return;e.preventDefault();e.stopImmediatePropagation();
+  ask(o,function(){var ev=new KeyboardEvent('keydown',{key:'Escape',code:'Escape',keyCode:27,which:27,bubbles:true,cancelable:true});(document.activeElement||document.body).dispatchEvent(ev);/* Esc로 닫히지 않는 창은 그 창의 [닫기]를 대신 누름 */setTimeout(function(){if(!o.root.isConnected||!vis(o.root))return;var cs=Array.prototype.filter.call(o.root.querySelectorAll('button,input[type=button],[role=button],a'),function(b){return isClose(b)&&vis(b)});if(cs.length)redo(function(){cs[cs.length-1].click()})},80)})},true);
+window.addEventListener('beforeunload',function(e){if(pass||window.SAVEWARN.off)return;if(topDirty()){e.preventDefault();e.returnValue='저장하지 않은 것이 있습니다';return e.returnValue}});
+window.SAVEWARN={passing:function(){return pass},dirty:function(){var r=rootsIn(document.body),n=0;r.forEach(function(o){n+=changed(o.root).length});return n},pass:function(fn){redo(fn)},off:false,ask:function(root,save,close){ask({root:root,save:save},close)}};
+})();
+</script>
 </head>
 <body>
 <header>
@@ -821,7 +889,7 @@ root.ADMLOCK=A;
 })();
 
 'use strict';
-const VER = '0.94';  // 0.94 업데이트해도 관리자 비밀번호 다시 묻지 않기·지문 그대로 (2026-12-22) · 0.93 조광페인트 CKB Ver.2 칩 쌓기 + 잴 때 조광 번호 1~5위 (PC판·웹판·앱판) · 0.92 갤러리에서 길게 눌러 여러 장을 한꺼번에 넣기, 앱에서 카메라 바로 열기 (PC판·웹판·앱판) · 0.91 찾은 팬톤색을 누르면 화면 가득 크게 띄워 물건에 대 보기 (PC판·웹판·앱판) · 0.90 사진으로 찾기: 같은 견본을 원하는 만큼(5장·10장…) 찍어 흰 종이로 장마다 바로잡은 뒤 평균 (PC판·웹판·앱판) · 0.89 버전 표기를 'Ver 0.89'처럼 (V 대문자·er 소문자·한 칸 띄움) · 0.88 새 판이 있으면 오른쪽 위 [⟳ 업데이트] 단추가 빨강·노랑으로 깜빡임 (PC판·웹판·앱판) · 0.87 프로그램 잠금을 연 뒤 업데이트를 한 번 또는 연달아 눌러도 비밀번호 다시 묻지 않음 (10분 통행증) · 0.86 모든 칸 넓은 글자(전각)→보통 글자, 한글 입력기 조합 중에는 칸을 고쳐 쓰지 않음 · 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
+const VER = '0.95';  // 0.95 저장하지 않고 닫으려 하면 "⚠ 저장하지 않고 닫으려고 합니다" 창 (2026-12-24) · 0.94 업데이트해도 관리자 비밀번호 다시 묻지 않기·지문 그대로 (2026-12-22) · 0.93 조광페인트 CKB Ver.2 칩 쌓기 + 잴 때 조광 번호 1~5위 (PC판·웹판·앱판) · 0.92 갤러리에서 길게 눌러 여러 장을 한꺼번에 넣기, 앱에서 카메라 바로 열기 (PC판·웹판·앱판) · 0.91 찾은 팬톤색을 누르면 화면 가득 크게 띄워 물건에 대 보기 (PC판·웹판·앱판) · 0.90 사진으로 찾기: 같은 견본을 원하는 만큼(5장·10장…) 찍어 흰 종이로 장마다 바로잡은 뒤 평균 (PC판·웹판·앱판) · 0.89 버전 표기를 'Ver 0.89'처럼 (V 대문자·er 소문자·한 칸 띄움) · 0.88 새 판이 있으면 오른쪽 위 [⟳ 업데이트] 단추가 빨강·노랑으로 깜빡임 (PC판·웹판·앱판) · 0.87 프로그램 잠금을 연 뒤 업데이트를 한 번 또는 연달아 눌러도 비밀번호 다시 묻지 않음 (10분 통행증) · 0.86 모든 칸 넓은 글자(전각)→보통 글자, 한글 입력기 조합 중에는 칸을 고쳐 쓰지 않음 · 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
 const VID = 0x0765, PID = 0x6001;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
