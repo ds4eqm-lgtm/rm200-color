@@ -180,7 +180,10 @@ footer{max-width:640px;margin:0 auto;padding:0 16px 28px}
   고치는 즉시 저장되는 창(저장 단추가 없는 창)에는 뜨지 않습니다. 창(브라우저·앱)을 통째로 닫거나 새로 고칠 때도
   고친 칸이 남아 있으면 브라우저의 "나가시겠습니까?" 물음이 뜹니다.
   끼워 넣기: head 끝(닫는 head 태그 바로 앞)에 script 한 덩어리 (inject.py). 칸에 data-nosw를 붙이면 그 칸은 셈하지 않습니다.
-  SAVEWARN.dirty() = 지금 저장 안 한 고친 칸 수, SAVEWARN.pass(fn) = 물음 없이 fn 실행. */
+  SAVEWARN.dirty() = 지금 저장 안 한 고친 칸 수, SAVEWARN.pass(fn) = 물음 없이 fn 실행.
+  SAVEWARN.extra = function(){return ['저장 안 한 것 이름',...]} 를 두면 칸 말고도(예: 만들어 둔 동영상) 창을 닫을 때 묻습니다.
+  SAVEWARN.extraSave = 저장하고 닫기 때 할 일, SAVEWARN.exitFn = 그냥 닫기 때 할 일(예: 앱 닫기).
+  SAVEWARN.back() = 안드로이드 뒤로 단추용: 물을 것이 있으면 물음 창을 띄우고 true. SAVEWARN.list(이름들, 저장fn, 닫기fn) = 직접 묻기. SAVEWARN.reset(el) = 저장한 뒤·새로 불러온 뒤 지금 값을 처음 값으로. */
 (function(){if(window.SAVEWARN)return;
 var base=new WeakMap(),pass=false,shown=false;
 var SAVE=/저장|적용하기|^\s*💾|정하기|맞추기|^\s*(적용|확인하고 저장)\s*$/,NOTSAVE=/들은 말|그림으로|PDF|내려받|다운로드|사진 저장|모바일 폰에 저장|저장소|저장할 곳|백업|비밀번호 찾기|되돌리|저장하지 않고|저장 안/;
@@ -214,31 +217,143 @@ function rootOf(el){var e=el.parentElement,fw=null,sv=null;while(e&&e!==document
 function rootsIn(c){var r=[],seen=[],bs=c.querySelectorAll('button,input[type=button],input[type=submit],[role=button],a.btn');for(var i=0;i<bs.length;i++){if(!isSave(bs[i])||!vis(bs[i])||bs[i].closest('.sw-bg'))continue;var o=rootOf(bs[i]);if(o&&seen.indexOf(o.root)<0&&(c===document.body||c.contains(o.root))){seen.push(o.root);if(changed(o.root).length)r.push(o)}}return r}
 function topDirty(){var r=rootsIn(document.body);return r.length?r[r.length-1]:null}
 function redo(fn){pass=true;try{fn()}finally{pass=false;setTimeout(snap,50)}}
-function ask(o,doClose){if(shown)return;var ch=changed(o.root);if(!ch.length){redo(doClose);return}shown=true;
+function ask(o,doClose){if(shown)return;var ch=o.items?o.items.map(function(t){return {lab:t}}):changed(o.root);if(!ch.length){redo(doClose);return}shown=true;
   var w=document.createElement('div');w.className='sw-bg';w.setAttribute('style','position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:2147483600;display:flex;align-items:center;justify-content:center;font-family:inherit');
-  var list=ch.slice(0,12).map(function(c){return '· '+esc(label(c.e))+' ('+esc(show(c.e,c.b))+' → '+esc(show(c.e,c.v))+')'}).join('<br>')+(ch.length>12?'<br>· 그 밖에 '+(ch.length-12)+'가지':'');
-  w.innerHTML='<div role="alertdialog" style="background:#fff;color:#222;border-radius:12px;padding:18px;max-width:520px;width:94%;font-size:16px;line-height:1.6;max-height:90vh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.3)"><h3 style="margin:0 0 8px;color:#b71c1c;font-size:19px">⚠ 저장하지 않고 닫으려고 합니다</h3><div>이 창에서 고친 것 '+ch.length+'가지를 아직 저장하지 않았습니다.</div><div style="white-space:normal;margin:8px 0;font-size:14px;color:#555;background:#f6f6f6;border-radius:8px;padding:8px">'+list+'</div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px">'
+  var list=ch.slice(0,12).map(function(c){return c.lab?'· '+esc(c.lab):'· '+esc(label(c.e))+' ('+esc(show(c.e,c.b))+' → '+esc(show(c.e,c.v))+')'}).join('<br>')+(ch.length>12?'<br>· 그 밖에 '+(ch.length-12)+'가지':'');
+  w.innerHTML='<div role="alertdialog" style="background:#fff;color:#222;border-radius:12px;padding:18px;max-width:520px;width:94%;font-size:16px;line-height:1.6;max-height:90vh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.3)"><h3 style="margin:0 0 8px;color:#b71c1c;font-size:19px">⚠ 저장하지 않고 닫으려고 합니다</h3><div>'+(o.items?'아직 저장하지 않은 것이 '+ch.length+'가지 있습니다.':'이 창에서 고친 것 '+ch.length+'가지를 아직 저장하지 않았습니다.')+'</div><div style="white-space:normal;margin:8px 0;font-size:14px;color:#555;background:#f6f6f6;border-radius:8px;padding:8px">'+list+'</div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px">'
    +'<button type="button" class="sw-b" data-k="back" data-tip="[돌아가기] 아무것도 하지 않고 고치던 창으로 돌아갑니다. 고친 칸은 그대로 남아 있습니다." style="padding:10px 16px;border:0;border-radius:8px;background:#e0e0e0;color:#333;font-size:15px;cursor:pointer">돌아가기</button>'
    +'<button type="button" class="sw-b" data-k="drop" data-tip="[저장하지 않고 그냥 닫기] 이 창에서 고친 것을 버리고 창을 닫습니다. 저장된 기록은 창을 열 때 그대로 남습니다." style="padding:10px 16px;border:0;border-radius:8px;background:#d32f2f;color:#fff;font-size:15px;cursor:pointer">저장하지 않고 그냥 닫기</button>'
    +'<button type="button" class="sw-b" data-k="save" data-tip="[💾 저장하고 닫기] 이 창의 저장 단추를 대신 눌러 고친 것을 저장한 뒤 창을 닫습니다. 빠진 칸이 있으면 창이 닫히지 않고 안내가 뜹니다." style="padding:10px 16px;border:0;border-radius:8px;background:#2e7d32;color:#fff;font-size:15px;cursor:pointer">💾 저장하고 닫기</button></div></div>';
   document.body.appendChild(w);var end=function(){shown=false;w.remove();document.removeEventListener('keydown',kd,true)};
   var kd=function(e){if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();end()}};document.addEventListener('keydown',kd,true);
   w.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.sw-b');if(!b){if(e.target===w)end();return}var k=b.dataset.k;end();
-    if(k==='drop'){ch.forEach(function(c){var e2=c.e;if(e2.type==='checkbox'||e2.type==='radio')e2.checked=c.b==='1';else e2.value=c.b});redo(doClose)}
+    if(k==='drop'){ch.forEach(function(c){var e2=c.e;if(!e2)return;if(e2.type==='checkbox'||e2.type==='radio')e2.checked=c.b==='1';else e2.value=c.b});redo(doClose)}
+    else if(k==='save'&&o.saveFn){o.saveFn()}
     else if(k==='save'){var cb=o.save,before=changed(o.root).length;redo(function(){cb.click()});
       setTimeout(function(){if(!o.root.isConnected||!vis(o.root)||!vis(cb))return;if(changed(o.root).length&&!cb.isConnected)return;redo(doClose)},700)}});
   var f=w.querySelector('[data-k=save]');f&&f.focus()}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function bdHit(t){if(!t||t.nodeType!==1||t.closest('.sw-bg'))return null;var cs=getComputedStyle(t);if(cs.position!=='fixed'&&t.tagName!=='DIALOG')return null;
+  var kids=Array.prototype.filter.call(t.children,function(c){return c.querySelector('input,select,textarea')});
+  if(kids.length!==1||Array.prototype.some.call(t.children,function(c){return /^(INPUT|SELECT|TEXTAREA)$/.test(c.tagName)}))return null;
+  var r=rootsIn(t).filter(function(o){return o.root===t||t.contains(o.root)});return r.length?r[r.length-1]:null}
+function bdRedo(t){return function(){try{t.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));t.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));t.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,cancelable:true}));t.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,cancelable:true}))}catch(x){}t.click()}}
+var eat=null;/* 바깥 누르기를 mousedown으로 닫는 프로그램: mousedown에서 먼저 묻고 뒤따르는 click은 버림 */
+document.addEventListener('mousedown',function(e){if(pass||shown)return;var o=bdHit(e.target);if(!o)return;e.preventDefault();e.stopImmediatePropagation();eat=e.target;ask(o,bdRedo(e.target))},true);
 document.addEventListener('click',function(){setTimeout(snap,60)});
-document.addEventListener('click',function(e){if(pass||shown||e.target.closest&&e.target.closest('.sw-bg'))return;var t=e.target;
+document.addEventListener('click',function(e){if(eat&&!pass){var et=eat;eat=null;if(e.target===et){e.preventDefault();e.stopImmediatePropagation();return}}if(pass||shown||e.target.closest&&e.target.closest('.sw-bg'))return;var t=e.target;
   var b=t.closest&&t.closest('button,input[type=button],input[type=submit],[role=button],a');
   if(b&&isSave(b)){var o0=rootOf(b);if(o0)setTimeout(function(){fields(o0.root).forEach(function(f){base.set(f,val(f))})},0);return}
   if(b&&isClose(b)){var o=rootOf(b);if(!o||!changed(o.root).length)return;e.preventDefault();e.stopImmediatePropagation();ask(o,function(){b.click()});return}
-  if(!b&&t.nodeType===1){var cs=getComputedStyle(t);if(cs.position==='fixed'||t.tagName==='DIALOG'){var kids=Array.prototype.filter.call(t.children,function(c){return c.querySelector('input,select,textarea')});var r=kids.length===1&&!Array.prototype.some.call(t.children,function(c){return /^(INPUT|SELECT|TEXTAREA)$/.test(c.tagName)})?rootsIn(t).filter(function(o){return o.root===t||t.contains(o.root)}):[];if(r.length){e.preventDefault();e.stopImmediatePropagation();ask(r[r.length-1],function(){try{t.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));t.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));t.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,cancelable:true}));t.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,cancelable:true}))}catch(x){}t.click()})}}}},true);
+  if(!b&&t.nodeType===1){var o2=bdHit(t);if(o2){e.preventDefault();e.stopImmediatePropagation();ask(o2,bdRedo(t))}}},true);
 document.addEventListener('keydown',function(e){if(pass||shown||e.key!=='Escape')return;var o=topDirty();if(!o)return;e.preventDefault();e.stopImmediatePropagation();
   ask(o,function(){var ev=new KeyboardEvent('keydown',{key:'Escape',code:'Escape',keyCode:27,which:27,bubbles:true,cancelable:true});(document.activeElement||document.body).dispatchEvent(ev);/* Esc로 닫히지 않는 창은 그 창의 [닫기]를 대신 누름 */setTimeout(function(){if(!o.root.isConnected||!vis(o.root))return;var cs=Array.prototype.filter.call(o.root.querySelectorAll('button,input[type=button],[role=button],a'),function(b){return isClose(b)&&vis(b)});if(cs.length)redo(function(){cs[cs.length-1].click()})},80)})},true);
-window.addEventListener('beforeunload',function(e){if(pass||window.SAVEWARN.off)return;if(topDirty()){e.preventDefault();e.returnValue='저장하지 않은 것이 있습니다';return e.returnValue}});
-window.SAVEWARN={passing:function(){return pass},dirty:function(){var r=rootsIn(document.body),n=0;r.forEach(function(o){n+=changed(o.root).length});return n},pass:function(fn){redo(fn)},off:false,ask:function(root,save,close){ask({root:root,save:save},close)}};
+window.addEventListener('beforeunload',function(e){if(pass||window.SAVEWARN.off)return;var ex=[];try{ex=(window.SAVEWARN.extra&&window.SAVEWARN.extra())||[]}catch(x){}if(topDirty()||ex.length){e.preventDefault();e.returnValue='저장하지 않은 것이 있습니다';return e.returnValue}});
+function closeBtn(root){var cs=Array.prototype.filter.call(root.querySelectorAll('button,input[type=button],[role=button],a'),function(b){return isClose(b)&&vis(b)});return cs[cs.length-1]}
+function back(){if(shown)return true;var o=topDirty();if(o){ask(o,function(){var b=closeBtn(o.root);if(b)b.click()});return true}
+  var ex=[];try{ex=(window.SAVEWARN.extra&&window.SAVEWARN.extra())||[]}catch(x){}
+  if(ex.length){ask({items:ex,saveFn:window.SAVEWARN.extraSave},function(){var f=window.SAVEWARN.exitFn;if(f)f()});return true}return false}
+window.SAVEWARN={reset:function(el){Array.prototype.forEach.call((el||document).querySelectorAll('input,select,textarea'),function(f){base.set(f,val(f));seenV.set(f,f.getClientRects().length>0)})},back:back,list:function(items,saveFn,closeFn){ask({items:items,saveFn:saveFn},closeFn)},passing:function(){return pass},dirty:function(){var r=rootsIn(document.body),n=0;r.forEach(function(o){n+=changed(o.root).length});return n},pass:function(fn){redo(fn)},off:false,ask:function(root,save,close){ask({root:root,save:save},close)}};
+})();
+</script>
+<script>/*BTNPLACE 공통 단추 자리 (2026-12-24, 대표님 모든 프로그램, 단추 자리 통일 기준 4판(멈춤 단추 순서 추가, 오른쪽부터 쌓는 줄도 맞춤, 짧은 [📌 바로가기]도 알아봄, 공통 단추 사이에 낀 프로그램 단추는 왼쪽으로))
+  [윗줄 오른쪽] 프로그램마다 다른 단추 … | [✕ 앱 닫기] [동기화 표시 + ⟳ 지금 다시 동기화] [📌 바탕화면 바로가기] [⟳ 업데이트](맨 오른쪽 모서리)
+  [창 아래 줄] [🗑 지우기 등 위험한 단추](맨 왼쪽) … 다른 단추 … [💾 저장] [닫기 ✕](맨 오른쪽 모서리)
+  [지금 하는 일 줄 오른쪽 끝] … [⏸ 잠깐 멈춤 / ▶ 이어 하기] [■ 그만하기](맨 오른쪽, 빨강)
+  [물음 창(예: 저장 안 함 경고)]은 그대로 둡니다: [돌아가기] … [권하는 단추](맨 오른쪽).
+  이 부품이 하는 일 (원래 단추를 지우거나 새로 만들지 않고, 같은 줄 안에서 자리만 바꿉니다. 누를 때 하는 일은 그대로):
+   1) 윗줄: 업데이트·바탕화면 바로가기·동기화·앱 닫기 단추가 같은 줄에 있으면 위 순서로 맞춥니다.
+   2) 창 아래 줄: 단추만 늘어선 줄에 [저장]과 [닫기]가 함께 있으면 지우기 → 그 밖 → 저장 → 닫기 순서로 맞춥니다.
+   3) 키보드(PC): Esc = 맨 위 창의 [닫기], Ctrl+S = 맨 위 창의 [저장] (저장 안 함 경고 부품과 함께 동작).
+   4) 설명(지침 32)이 없는 공통 단추에 자세한 설명(data-tip)을 붙입니다.
+  끼워 넣기: head 닫는 태그 바로 앞에 이 <script> 한 덩어리 (같은 폴더 inject.py 파일경로). 줄에 data-nobp를 붙이면 그 줄은 손대지 않습니다. */
+(function(){if(window.BTNPLACE)return;
+function txt(b){return (b.innerText||b.textContent||b.value||'').replace(/\s+/g,' ').trim()}
+function vis(e){if(!e||!e.isConnected)return false;var r=e.getClientRects();if(!r.length)return false;var s=getComputedStyle(e);return s.visibility!=='hidden'&&s.display!=='none'}
+var BTN='button,input[type=button],input[type=submit],[role=button],a.btn';
+var K={
+ upd:function(t){return t.length<=24&&/업데이트|새 판/.test(t)&&!/엔진|기록|내역|확인 안|끄기/.test(t)},
+ sc:function(t){return t.length<=24&&(/바탕화면\s*바로가기|바로가기 고르기/.test(t)||/^📌\s*(바로가기|홈 화면에 추가)$/.test(t))&&!/이 분류|구역/.test(t)},
+ sync:function(t){return t.length<=20&&(/지금 다시 동기화/.test(t)||/^⟳?\s*동기화(하기)?$/.test(t))},
+ exit:function(t){return t.length<=14&&/^(✕|×)?\s*(앱 닫기|프로그램 닫기|프로그램 끝내기)$/.test(t)}};
+var TOP=['exit','sync','sc','upd'];
+var TIP={upd:'[⟳ 업데이트] 누르면 지금 바로 새 판이 있는지 확인합니다. 새 판이 있으면 묻지 않고 받기 N% → 설치 N%로 바꾸고, 쓰던 기록은 그대로 남습니다. 최신이면 "최신판입니다"라고 알려 줍니다. 새 판이 나왔는데 아직 설치하지 못했으면 이 단추가 깜빡입니다. 모든 대표님 프로그램에서 이 단추는 윗줄 맨 오른쪽 모서리에 있습니다.',
+ sc:'[📌 바탕화면 바로가기] 누르면 컴퓨터(모바일 폰) 켤 때 같이 시작, 시작 화면 고정, 작업 표시줄(홈 화면) 고정, 바탕화면 바로가기 가운데 원하는 것을 체크해 고릅니다. 모든 대표님 프로그램에서 [⟳ 업데이트] 바로 왼쪽에 있습니다.',
+ sync:'[⟳ 지금 다시 동기화] 다른 기기(PC·모바일 폰)에서 고친 내용을 지금 바로 받아 오고, 이 기기에서 고친 것을 올립니다. 누를 때마다 옆의 동기화 시각이 초 단위로 바뀝니다. 모든 대표님 프로그램에서 [📌 바탕화면 바로가기] 바로 왼쪽에 있습니다.',
+ exit:'[✕ 앱 닫기] 하던 일을 저장하고 프로그램을 닫습니다. 저장하지 않은 것이 있으면 먼저 물어봅니다.',
+ save:'[💾 저장] 이 창에서 고친 것을 저장합니다. 모든 대표님 프로그램에서 창 아래 줄 [닫기] 바로 왼쪽에 있습니다. PC에서는 Ctrl+S로도 저장됩니다.',
+ close:'[닫기] 이 창을 닫습니다. 저장하지 않은 것이 있으면 먼저 물어봅니다. 모든 대표님 프로그램에서 창의 오른쪽 위·오른쪽 아래 모서리에 있습니다. PC에서는 Esc로도 닫힙니다.'};
+function kind(b){var t=txt(b);for(var i=0;i<TOP.length;i++)if(K[TOP[i]](t))return TOP[i];return null}
+var SAVE=/저장|^\s*💾|^\s*(적용|확인하고 저장)\s*$/,NOTSAVE=/들은 말|PDF|내려받|다운로드|사진 저장|모바일 폰에 저장|저장소|저장할 곳|백업|되돌리|저장하지 않고|저장 안|저장하고 닫기/;
+var CLOSE=/^\s*(✕|×|✖)?\s*(닫기|창 닫기|취소|돌아가기|그만두기)\s*(✕|×|✖)?\s*$|^\s*(✕|×|✖)\s*$/;
+var DANGER=/지우기|삭제|버리기|없애기|🗑/;
+function isSave(b){var t=txt(b);return t.length<=24&&SAVE.test(t)&&!NOTSAVE.test(t)}
+function isClose(b){var t=txt(b);return t.length<=14&&CLOSE.test(t)}
+function isDanger(b){var t=txt(b);return t.length<=24&&DANGER.test(t)&&!isSave(b)}
+/* 같은 부모 안에서 els가 차지한 자리들에 want 순서대로 다시 넣기 (다른 것은 그대로) */
+function reslot(els,want){var same=true;for(var i=0;i<els.length;i++)if(els[i]!==want[i]){same=false;break}if(same)return false;
+ var marks=els.map(function(e){var m=document.createComment('bp');e.parentNode.insertBefore(m,e);return m});
+ want.forEach(function(e,i){marks[i].parentNode.replaceChild(e,marks[i])});return true}
+function inPop(e){return !!(e.closest&&e.closest('.sw-bg,[data-nobp]'))}
+function tip(b,k){if(!b.hasAttribute('data-tip')&&!b.hasAttribute('title'))b.setAttribute('data-tip',TIP[k])}
+function topRow(){var all=document.querySelectorAll(BTN),found={};
+ for(var i=0;i<all.length;i++){var b=all[i];if(inPop(b))continue;var k=kind(b);if(!k)continue;tip(b,k);if(!found[k]&&vis(b))found[k]=b}
+ var up=found.upd;if(!up)return;var P=up.parentNode,units=[{u:up,k:'upd'}];
+ /* 다른 공통 단추는 업데이트와 같은 줄(P)에 있는 칸 단위로 묶음: 단추 하나만 든 감싸개(동기화 시각+단추 등)는 통째로 */
+ ['exit','sync','sc'].forEach(function(k){var b=found[k];if(!b)return;var e=b,n=0;while(e&&e.parentNode!==P&&n<3){e=e.parentNode;n++}
+  if(!e||e.parentNode!==P)return;if(e!==b&&e.querySelectorAll(BTN).length>1)return;units.push({u:e,k:k})});
+ if(units.length<2)return;
+ var kids=Array.prototype.filter.call(P.children,function(c){return c.nodeType===1});
+ var us=units.map(function(o){return o.u}),idx=us.map(function(u){return kids.indexOf(u)}),first=Math.min.apply(null,idx);
+ /* 프로그램 단추가 공통 단추 사이·뒤에 끼어 있으면 공통 단추 묶음 앞(왼쪽)으로 */
+ var els=units.slice().sort(function(a,b){return (a.u.compareDocumentPosition(b.u)&4)?-1:1}).map(function(o){return o.u});
+ /* 오른쪽부터 쌓는 줄(float:right, row-reverse)은 화면 순서가 글 순서와 거꾸로이므로 거꾸로 맞춤 */
+ var rev=false,x0=els[0].getBoundingClientRect(),x1=els[els.length-1].getBoundingClientRect();if(Math.abs(x0.top-x1.top)<8&&x0.left>x1.left)rev=true;
+ if(!rev){var last=Math.max.apply(null,idx),head=kids[first];
+  kids.filter(function(c,i){return i>first&&i<last+1&&us.indexOf(c)<0&&c.matches(BTN)&&!inPop(c)}).forEach(function(c){P.insertBefore(c,head);moved++});
+  kids.filter(function(c,i){return i>last&&us.indexOf(c)<0&&c.matches(BTN)&&!inPop(c)}).forEach(function(c){P.insertBefore(c,head);moved++})}
+ else{var lastU=kids[Math.max.apply(null,idx)];
+  kids.filter(function(c,i){return i<Math.max.apply(null,idx)&&i>first&&us.indexOf(c)<0&&c.matches(BTN)&&!inPop(c)}).forEach(function(c){P.insertBefore(c,lastU.nextSibling);moved++})}
+ var want=units.slice().sort(function(a,b){return TOP.indexOf(a.k)-TOP.indexOf(b.k)}).map(function(o){return o.u});if(rev)want.reverse();
+ if(reslot(els,want))moved++}
+function footers(){var bs=document.querySelectorAll(BTN),ps=[];
+ for(var i=0;i<bs.length;i++){var p=bs[i].parentNode;if(p&&ps.indexOf(p)<0&&!inPop(bs[i]))ps.push(p)}
+ ps.forEach(function(p){if(p.closest&&p.closest('[data-nobp]'))return;var kids=Array.prototype.filter.call(p.children,function(c){return c.nodeType===1&&getComputedStyle(c).display!=='none'&&!/^(SCRIPT|STYLE|BR)$/.test(c.tagName)});
+  if(kids.length<2||kids.length>8)return;if(!kids.every(function(c){return c.matches(BTN)}))return;
+  var sv=kids.filter(isSave),cl=kids.filter(isClose);if(!sv.length||!cl.length)return;
+  sv.forEach(function(b){tip(b,'save')});cl.forEach(function(b){tip(b,'close')});
+  var all=Array.prototype.filter.call(p.children,function(c){return c.nodeType===1&&c.matches(BTN)});
+  function rank(b){return isDanger(b)?0:isSave(b)?2:isClose(b)?3:1}
+  var want=all.map(function(b,i){return {b:b,i:i}}).sort(function(a,c){return rank(a.b)-rank(c.b)||a.i-c.i}).map(function(o){return o.b});
+  if(reslot(all,want))moved++})}
+/* 멈춤 단추(지금 하는 일 줄 오른쪽 끝): [⏸ 잠깐 멈춤 / ▶ 이어 하기] 다음 맨 오른쪽 [■ 그만하기] */
+function isPause(b){var t=txt(b);return t.length<=16&&/^(⏸|▶|⏯)|잠깐 멈춤|일시 정지|이어 하기|다시 시작/.test(t)}
+function isStop(b){var t=txt(b);return t.length<=16&&!isPause(b)&&/^(■|⏹|⛔)|그만|멈추기|중지|취소하고 멈춤/.test(t)}
+TIP.pause='[⏸ 잠깐 멈춤] 하던 일을 그 자리에서 잠깐 멈춥니다. 다시 누르면(▶ 이어 하기) 멈춘 곳부터 이어 합니다. 모든 대표님 프로그램에서 "지금 하는 일" 줄 오른쪽 끝, [■ 그만하기] 바로 왼쪽에 있습니다.';
+TIP.stop='[■ 그만하기] 하던 일을 끝까지 하지 않고 멈춥니다. 이미 끝낸 것은 그대로 남습니다. 모든 대표님 프로그램에서 "지금 하는 일" 줄 맨 오른쪽 끝에 빨강으로 있습니다.';
+function jobRows(){var bs=document.querySelectorAll(BTN),ps=[];for(var i=0;i<bs.length;i++){var p=bs[i].parentNode;if(p&&ps.indexOf(p)<0&&!inPop(bs[i]))ps.push(p)}
+ ps.forEach(function(p){if(p.closest&&p.closest('[data-nobp]'))return;var all=Array.prototype.filter.call(p.children,function(c){return c.nodeType===1&&c.matches(BTN)});
+  var pa=all.filter(isPause),st=all.filter(isStop);if(!pa.length||!st.length)return;pa.forEach(function(b){tip(b,'pause')});st.forEach(function(b){tip(b,'stop')});
+  var want=all.map(function(b,i){return {b:b,i:i}}).sort(function(a,c){var r=function(b){return isStop(b)?2:isPause(b)?1:0};return r(a.b)-r(c.b)||a.i-c.i}).map(function(o){return o.b});
+  if(reslot(all,want))moved++})}
+var moved=0,busy=false,qd=0;
+function run(){if(busy)return;busy=true;try{topRow();footers();jobRows()}catch(e){}finally{busy=false}}
+function later(){if(qd)return;qd=setTimeout(function(){qd=0;run()},500)}
+function start(){run();try{new MutationObserver(function(ms){if(busy)return;for(var i=0;i<ms.length;i++){if(ms[i].addedNodes.length||ms[i].type==='attributes'){later();return}}}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class','hidden','open']})}catch(e){}}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+/* 맨 위에 떠 있는 창 찾기 */
+function pops(){var out=[],a=document.querySelectorAll('dialog[open],[role=dialog],[role=alertdialog],body *');
+ for(var i=0;i<a.length;i++){var e=a[i];if(e.tagName==='SCRIPT'||e.tagName==='STYLE')continue;var s=getComputedStyle(e);
+  if((e.tagName==='DIALOG'&&e.open)||((s.position==='fixed')&&e.querySelector(BTN)&&e.offsetWidth>120&&e.offsetHeight>80))if(vis(e)&&!e.closest('.sw-bg'))out.push(e)}
+ out.sort(function(x,y){var zx=+getComputedStyle(x).zIndex||0,zy=+getComputedStyle(y).zIndex||0;return zx-zy||(x.compareDocumentPosition(y)&4?-1:1)});
+ return out}
+function find(root,f){var bs=root.querySelectorAll(BTN),r=null;for(var i=0;i<bs.length;i++)if(vis(bs[i])&&f(bs[i]))r=bs[i];return r}
+window.addEventListener('keydown',function(e){if(e.defaultPrevented)return;if(document.querySelector('.sw-bg'))return;
+ if(e.key==='Escape'){var p=pops();for(var i=p.length-1;i>=0;i--){var c=find(p[i],isClose);if(c){e.preventDefault();c.click();return}}}
+ else if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&(e.key==='s'||e.key==='S'||e.key==='ㄴ')){var q=pops(),b=null;for(var j=q.length-1;j>=0&&!b;j--)b=find(q[j],isSave);
+  if(!b){var all=Array.prototype.filter.call(document.querySelectorAll(BTN),function(x){return vis(x)&&isSave(x)&&!inPop(x)});if(all.length===1)b=all[0]}
+  if(b){e.preventDefault();b.click()}}},false);
+window.BTNPLACE={run:run,moved:function(){return moved},ver:4};
 })();
 </script>
 </head>
@@ -889,7 +1004,7 @@ root.ADMLOCK=A;
 })();
 
 'use strict';
-const VER = '0.95';  // 0.95 저장하지 않고 닫으려 하면 "⚠ 저장하지 않고 닫으려고 합니다" 창 (2026-12-24) · 0.94 업데이트해도 관리자 비밀번호 다시 묻지 않기·지문 그대로 (2026-12-22) · 0.93 조광페인트 CKB Ver.2 칩 쌓기 + 잴 때 조광 번호 1~5위 (PC판·웹판·앱판) · 0.92 갤러리에서 길게 눌러 여러 장을 한꺼번에 넣기, 앱에서 카메라 바로 열기 (PC판·웹판·앱판) · 0.91 찾은 팬톤색을 누르면 화면 가득 크게 띄워 물건에 대 보기 (PC판·웹판·앱판) · 0.90 사진으로 찾기: 같은 견본을 원하는 만큼(5장·10장…) 찍어 흰 종이로 장마다 바로잡은 뒤 평균 (PC판·웹판·앱판) · 0.89 버전 표기를 'Ver 0.89'처럼 (V 대문자·er 소문자·한 칸 띄움) · 0.88 새 판이 있으면 오른쪽 위 [⟳ 업데이트] 단추가 빨강·노랑으로 깜빡임 (PC판·웹판·앱판) · 0.87 프로그램 잠금을 연 뒤 업데이트를 한 번 또는 연달아 눌러도 비밀번호 다시 묻지 않음 (10분 통행증) · 0.86 모든 칸 넓은 글자(전각)→보통 글자, 한글 입력기 조합 중에는 칸을 고쳐 쓰지 않음 · 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
+const VER = '0.96';  // 0.96 단추 자리 통일(공통 btnplace.js: 윗줄 … [📌 바탕화면 바로가기] [⟳ 업데이트](맨 오른쪽), 창 아래 줄 지우기→저장→닫기, Esc=닫기, Ctrl+S=저장) (2026-12-24) · 0.95 저장하지 않고 닫으려 하면 "⚠ 저장하지 않고 닫으려고 합니다" 창 (2026-12-24) · 0.94 업데이트해도 관리자 비밀번호 다시 묻지 않기·지문 그대로 (2026-12-22) · 0.93 조광페인트 CKB Ver.2 칩 쌓기 + 잴 때 조광 번호 1~5위 (PC판·웹판·앱판) · 0.92 갤러리에서 길게 눌러 여러 장을 한꺼번에 넣기, 앱에서 카메라 바로 열기 (PC판·웹판·앱판) · 0.91 찾은 팬톤색을 누르면 화면 가득 크게 띄워 물건에 대 보기 (PC판·웹판·앱판) · 0.90 사진으로 찾기: 같은 견본을 원하는 만큼(5장·10장…) 찍어 흰 종이로 장마다 바로잡은 뒤 평균 (PC판·웹판·앱판) · 0.89 버전 표기를 'Ver 0.89'처럼 (V 대문자·er 소문자·한 칸 띄움) · 0.88 새 판이 있으면 오른쪽 위 [⟳ 업데이트] 단추가 빨강·노랑으로 깜빡임 (PC판·웹판·앱판) · 0.87 프로그램 잠금을 연 뒤 업데이트를 한 번 또는 연달아 눌러도 비밀번호 다시 묻지 않음 (10분 통행증) · 0.86 모든 칸 넓은 글자(전각)→보통 글자, 한글 입력기 조합 중에는 칸을 고쳐 쓰지 않음 · 0.84 비밀번호 칸 넓은 글자(전각)·한글 자판 글자 → 보통 글자, 예전 비밀번호도 열림 · 0.85 잠금 창이 떠 있어도 저절로 업데이트
 const VID = 0x0765, PID = 0x6001;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

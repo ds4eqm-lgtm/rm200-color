@@ -839,6 +839,56 @@ class Tip5Tk:
 
 
 
+# ---- BTNPLACE_TK 공통 단추 자리 키 (2026-12-24, 대표님 모든 프로그램, tkinter판) ----
+# Esc = 맨 위 창(Toplevel)의 [닫기](창 ✕와 같은 일, 저장 안 함 경고가 있으면 먼저 물음), Ctrl+S = 그 창의 [💾 저장] 단추.
+# 쓰는 법: 프로그램 맨 처음 창(root)을 만든 뒤 bp_keys(root) 한 번.  자리 기준: 창 아래 줄 [지우기 등](왼쪽) … [💾 저장] [닫기](맨 오른쪽).
+def bp_keys(root):
+    import tkinter as tk
+    def top_of(e):
+        try:
+            w = e.widget.winfo_toplevel()
+        except Exception:
+            return None
+        return w if w is not root and w.winfo_exists() else None
+    def esc(e):
+        w = top_of(e)
+        if not w:
+            return
+        try:
+            h = w.protocol('WM_DELETE_WINDOW')
+            if h:
+                w.tk.call(h)
+            else:
+                w.destroy()
+        except Exception:
+            pass
+    def find_save(w):
+        st = [w]
+        while st:
+            x = st.pop()
+            for c in x.winfo_children():
+                st.append(c)
+                try:
+                    t = str(c.cget('text'))
+                except Exception:
+                    continue
+                if isinstance(c, (tk.Button,)) or c.winfo_class() in ('TButton', 'Button'):
+                    if ('저장' in t or t.strip() in ('적용', '확인하고 저장')) and not any(k in t for k in ('하지 않고', '저장 안', '...', '…', 'PC로', '파일', '사진', '엑셀')):
+                        if str(c.cget('state')) != 'disabled':
+                            return c
+        return None
+    def ctrl_s(e):
+        w = top_of(e)
+        b = find_save(w) if w else None
+        if b:
+            b.invoke()
+            return 'break'
+    root.bind_all('<Escape>', esc, add='+')
+    root.bind_all('<Control-s>', ctrl_s, add='+')
+    root.bind_all('<Control-S>', ctrl_s, add='+')
+# ---- BTNPLACE_TK 끝 ----
+
+
 class AdvisorApp(tk.Tk):
 
     def __init__(self, aperture=2, icc=None, timeout=25.0, threshold=1.0,
@@ -1177,6 +1227,7 @@ class AdvisorApp(tk.Tk):
         self._menu_win = None
         self._menu_cur = None
         self.bind_all('<Escape>', lambda e: self._menu_close(), add='+')
+        bp_keys(self)  # Ver 0.96 단추 자리 통일: Esc = 맨 위 창 닫기, Ctrl+S = 그 창 [💾 저장]
 
     def _menu_paint(self, hover=None):
         for t, lb in self._menu_lbls:

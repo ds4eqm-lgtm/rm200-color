@@ -459,11 +459,12 @@ class AdmLock:
                 self._save(); w.destroy()
 
         bb = tk.Frame(f); bb.pack(fill=tk.X, pady=(8, 0))
-        tk.Button(bb, text='💾 저장', font=(self.font[0], 13, 'bold'), bg='#2e7d32', fg='white', relief=tk.FLAT, padx=14, pady=5, command=save).pack(side=tk.LEFT)
+        # 단추 자리 통일(2026-12-24): 되돌리기 어려운 [비밀번호 끄기]는 맨 왼쪽, 오른쪽 끝은 … [💾 저장] [닫기]
         if c:
-            tk.Button(bb, text='비밀번호 끄기', font=self.font, command=off).pack(side=tk.LEFT, padx=8)
+            tk.Button(bb, text='비밀번호 끄기', font=self.font, command=off).pack(side=tk.LEFT)
         _pw = lambda x: ('●' * min(len(x), 8)) if x else '(빈 칸)'
         _ct.append(sw_guard(w, lambda: {'새 비밀번호': _pw(n1.get()), '새 비밀번호 한 번 더': _pw(n2.get()), '틀린 횟수': nv.get(), '잠금 시간': mv.get(),
                                          '프로그램을 열 때도 비밀번호 묻기': '켬' if ov.get() else '끔'}, save))
         tk.Button(bb, text='닫기', font=self.font, command=lambda: _ct[0]()).pack(side=tk.RIGHT)
+        tk.Button(bb, text='💾 저장', font=(self.font[0], 13, 'bold'), bg='#2e7d32', fg='white', relief=tk.FLAT, padx=14, pady=5, command=save).pack(side=tk.RIGHT, padx=(0, 8))
         n1.focus_set()
